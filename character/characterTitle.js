@@ -121,6 +121,12 @@ const characterTitles = {
 	oldx_mb_shen_jiangwei: "烟雨济世",
 
 	//移动版
+	old_shichangshi: "祸乱纲常",
+	old_zhaozhong: "奉天司鸣",
+	old_xiayun: "截谋囚鸟",
+	old_hankui: "嘲嬉弄权",
+	old_gaowang: "龙凤交欢",
+
 	old_mb_liuhui: "数圣",
 	old_mb_sunquan: "", // 未定义称号
 	old_mb_caomao: "向死存魏",
