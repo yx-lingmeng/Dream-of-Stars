@@ -127,6 +127,7 @@ const characterTitles = {
 	old_hankui: "嘲嬉弄权",
 	old_gaowang: "龙凤交欢",
 
+	old_mb_zerong: "持宗事魔",
 	old_mb_liuhui: "数圣",
 	old_mb_sunquan: "", // 未定义称号
 	old_mb_caomao: "向死存魏",

@@ -928,6 +928,15 @@ const characters = {
 		isUnseen: true,
 		trashBin: ["sex:male_castrated"],
 	},
+
+	old_mb_zerong: {
+		sex: "male",
+		hp: 4,
+		group: "qun",
+		skills: ["old_mbfutu", "old_mbjingtu", "old_mbjiebian"],
+		img: "image/character/mb_zerong.jpg",
+		dieAudios: ["mb_zerong"],
+	},
 	old_mb_liuhui: {
 		sex: "male",
 		group: "qun",

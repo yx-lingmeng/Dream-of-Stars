@@ -276,11 +276,6 @@ export let config = {
 		init: false,
 		intro: "开启后，将孙翊【凶疑】修改为可选择替换sp徐氏。",
 	},
-	zrEnhance: {
-		name: "增强笮融【浮图】",
-		init: false,
-		intro: "开启后，修改浮图的全场最高判定。",
-	},
 	tmEnhance: {
 		name: "增强【天命】",
 		init: false,

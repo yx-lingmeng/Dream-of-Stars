@@ -106,6 +106,7 @@ const characterReplaces = {
 	re_yuanshao: ["old_sb_yuanshao"],
 	yuanshu: ["old_jm_yuanshu"],
 	yuji: ["old_pot_yuji"],
+	zerong: ["old_mb_zerong"],
 	zhangchunhua: ["old_re_zhangchunhua"],
 	zhangfei: ["diy_zhangfei"],
 	zhanghe: ["old_sb_zhanghe"],

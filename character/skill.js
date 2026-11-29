@@ -13378,7 +13378,7 @@ const lmCharacter = {
 						return lib.filter.filterTarget.apply(this, arguments);
 					})
 					.set("sourcex", player);
-				("step 1");
+				"step 1";
 				if (!result.bool) {
 					target.addSkill("old_spyinju2");
 				}
@@ -13499,9 +13499,9 @@ const lmCharacter = {
 						player.gain(card, target, "give");
 					} else event.finish();
 				}
-				("step 1");
+				"step 1";
 				if (player.getCards("h").includes(card) && get.type(card, null, player) == "equip" && player.hasUseTarget(card)) player.chooseUseTarget(card, true, "nopopup");
-				("step 2");
+				"step 2";
 				var hs = target.getCards("h", function (card) {
 					return target.canUse(get.autoViewAs({ name: "sha" }, [card]), player, false);
 				});
@@ -13517,7 +13517,7 @@ const lmCharacter = {
 								return get.effect(_status.event.getParent().player, get.autoViewAs({ name: "sha" }, [card]), _status.event.player);
 							});
 				} else event.finish();
-				("step 3");
+				"step 3";
 				if (result.bool) target.useCard({ name: "sha" }, result.cards, player, false);
 			},
 			ai: {
@@ -14996,6 +14996,436 @@ const lmCharacter = {
 			ai: {
 				order: 9,
 				result: { player: 2 },
+			},
+		},
+
+		//手杀笮融
+		old_mbfutu: {
+			audio: "mbfutu",
+			logAudio: (event, player, name, target, costResult) => {
+				if (costResult.cost_data.length > 1) {
+					return ["mbfutu5.mp3", "mbfutu6.mp3"];
+				}
+				return (costResult.cost_data.includes("black") ? [1, 2] : [3, 4]).map(i => `mbfutu${i}.mp3`);
+			},
+			trigger: {
+				global: "phaseEnd",
+			},
+			filter(event, player) {
+				return ["damage", "recover"].some(name => get.info("old_mbfutu")?.isMax(player, name));
+			},
+			isMax(player, name) {
+				let count = current => {
+					let history = _status.globalHistory?.[_status.globalHistory.length - 1]?.everything,
+						count = 0;
+					if (!history?.length) {
+						return count;
+					}
+					for (let evt of history) {
+						if (evt._cancelled || evt.name != name) {
+							continue;
+						}
+						if (evt?.source != current || typeof evt.num != "number") {
+							continue;
+						}
+						count += evt.num;
+					}
+					return count;
+				};
+				return !game.hasPlayer(current => count(current) > count(player));
+			},
+			marktext: "业",
+			intro: {
+				name: "业",
+				name2: "业",
+				content: "expansion",
+				markcount: "expansion",
+			},
+			async cost(event, trigger, player) {
+				let list = ["damage", "recover"].filter(name => get.info(event.skill)?.isMax(player, name)),
+					map = {
+						damage: "black",
+						recover: "red",
+					};
+				list = list.map(i => map[i]);
+				event.result = {
+					bool: true,
+					cost_data: list,
+				};
+				/*event.result = await player
+				.chooseBool(get.prompt(event.skill))
+				.set("prompt2", `将牌堆顶首张${list.map(i => get.translation(i)).join("和")}牌置于武将牌上，称为“业”`)
+				.forResult();
+			event.result.cost_data = list;*/
+			},
+			async content(event, trigger, player) {
+				const colors = event.cost_data,
+					cards = [];
+				for (let color of colors) {
+					const card = get.cardPile2(card => get.color(card) == color);
+					if (card) {
+						cards.push(card);
+					}
+				}
+				if (cards?.length) {
+					const next = player.addToExpansion(cards, "gain2");
+					next.gaintag.add(event.name);
+					await next;
+				}
+			},
+			group: "old_mbfutu_defend",
+			subSkill: {
+				defend: {
+					trigger: {
+						player: "damageBegin3",
+					},
+					audio: "mbfutu",
+					logAudio: () => [7, 8].map(i => `mbfutu${i}.mp3`),
+					filter(event, player) {
+						return player.hasExpansions("old_mbfutu");
+					},
+					async cost(event, trigger, player) {
+						const { bool, links } = await player
+							.chooseButton([`###${get.prompt("old_mbfutu")}###弃置一张业并防止此伤害`, player.getExpansions("old_mbfutu")])
+							.set("eff", get.damageEffect(player, trigger.source, player))
+							.set("ai", button => {
+								const { player, eff } = get.event();
+								if (eff >= 0) {
+									return 0;
+								}
+								return player.getExpansions("old_mbfutu")?.filter(card => {
+									return get.color(card) == get.color(button.link);
+								})?.length;
+							})
+							.forResult();
+						event.result = {
+							bool: bool,
+							cards: links,
+						};
+					},
+					async content(event, trigger, player) {
+						await player.loseToDiscardpile(event.cards);
+						trigger.cancel();
+					},
+				},
+			},
+		},
+		old_mbjingtu: {
+			audio: "mbjingtu",
+			enable: "phaseUse",
+			limited: true,
+			skillAnimation: true,
+			animationColor: "gray",
+			filter(event, player) {
+				return player.countExpansions("old_mbfutu") > 0;
+			},
+			chooseButton: {
+				dialog(event, player) {
+					const list = [
+						["red", "获得所有黑色“业”，然后对一名角色造成等量伤害"],
+						["black", "获得所有红色“业”，然后令一名角色增加等量点体力上限并回复等量体力"],
+						["all", "背水！同时执行两项"],
+					];
+					return ui.create.dialog("净土：选择一项", [list, "textbutton"], "hidden");
+				},
+				filter(button) {
+					const player = get.player(),
+						{ link } = button,
+						count = color => player.countCards("x", card => card.hasGaintag("old_mbfutu") && get.color(card) != color);
+					if (link != "all") {
+						return count(link) > 0;
+					}
+					return count("red") > 0 && count("red") == count("black");
+				},
+				check(button) {
+					switch (button.link) {
+						case "black":
+							return 5;
+						case "red":
+							return 10;
+						case "all":
+							return 15;
+					}
+				},
+				backup(links, player) {
+					return {
+						audio: "mbjingtu",
+						logAudio: (event, player) => {
+							const choice = get.info("old_mbjingtu_backup")?.choice;
+							switch (choice) {
+								case "red":
+									return ["mbjingtu1.mp3", "mbjingtu2.mp3"];
+								case "black":
+									return ["mbjingtu3.mp3", "mbjingtu4.mp3"];
+								default:
+									return ["mbjingtu5.mp3", "mbjingtu6.mp3"];
+							}
+						},
+						choice: links[0],
+						skillAnimation: true,
+						animationColor: "gray",
+						async content(event, trigger, player) {
+							player.awakenSkill("old_mbjingtu");
+							const choice = get.info(event.name)?.choice;
+							const cards = player.getCards("x", card => card.hasGaintag("old_mbfutu") && get.color(card) != choice);
+							if (!cards?.length) {
+								return;
+							}
+							await player.gain(cards, "gain2");
+							player.changeSkin({ characterName: "old_mb_zerong" }, `mb_zerong_${choice == "all" ? choice : choice == "red" ? "black" : "red"}`);
+							const count = color => cards?.filter(card => get.color(card) == color)?.length,
+								black = count("black"),
+								red = count("red");
+							if (choice != "black" && black > 0) {
+								const result = await player
+									.chooseTarget(`净土：对一名角色造成${black}点伤害`, true)
+									.set("ai", target => {
+										const player = get.player();
+										return get.damageEffect(target, player, player);
+									})
+									.forResult();
+								if (result.bool) {
+									const target = result.targets[0];
+									player.line(target, "green");
+									await target.damage(player, black);
+								}
+							}
+							if (choice != "red" && red > 0) {
+								const result = await player
+									.chooseTarget(`净土：令一名角色增加${red}点体力上限并恢复${red}点体力`, true)
+									.set("ai", target => {
+										const player = get.player();
+										return get.recoverEffect(target, player, player);
+									})
+									.forResult();
+								if (result.bool) {
+									const target = result.targets[0];
+									player.line(target, "green");
+									await target.gainMaxHp(red);
+									await target.recover(player, red);
+								}
+							}
+							await player.changeSkills(["old_mbfozong"], ["old_mbfutu"]);
+							const colors = cards
+								.slice(0)
+								.map(i => get.color(i))
+								.toUniqued();
+							player.markAuto("old_mbfozong", colors);
+						},
+					};
+				},
+				prompt(links, player) {
+					const map = {
+						red: "获得所有黑色“业”，然后对一名角色造成等量伤害",
+						black: "获得所有红色“业”，然后令一名角色增加等量点体力上限并回复等量体力",
+						all: "获得所有“业”，然后依次执行：1.对一名角色造成黑色“业”数点伤害；2.令一名角色增加红色“业”数点体力上限并回复等量体力",
+					};
+					return map[links[0]];
+				},
+			},
+			derivation: "old_mbfozong",
+			ai: {
+				combo: "old_mbfutu",
+				order: 3,
+				result: {
+					player(player) {
+						const count = color => player.countCards("x", card => card.hasGaintag("old_mbfutu") && get.color(card) == color);
+						if (count("red") > 1 && count("red") == count("black")) {
+							return 1;
+						}
+						if (player.hp < 2 && count("red") > 1) {
+							return 1;
+						}
+						return 0;
+					},
+				},
+			},
+			subSkill: {
+				backup: {},
+			},
+		},
+		old_mbjiebian: {
+			audio: "mbjiebian",
+			trigger: {
+				global: "phaseUseEnd",
+			},
+			filter(event, player) {
+				if (
+					game.hasPlayer2(
+						current =>
+							current.getHistory("damage", evt => {
+								return evt.getParent(event.name) == event;
+							}).length > 0,
+						true
+					)
+				) {
+					return false;
+				}
+				return game.hasPlayer(current => {
+					if (current != _status.currentPhase && !current.isMinHp()) {
+						return false;
+					}
+					return player.canCompare(current, player.hasExpansions("old_mbfutu"));
+				});
+			},
+			async cost(event, trigger, player) {
+				event.result = await player
+					.chooseTarget(get.prompt2(event.skill))
+					.set("filterTarget", (card, player, target) => {
+						if (target != _status.currentPhase && !target.isMinHp()) {
+							return false;
+						}
+						return player.canCompare(target, player.hasExpansions("old_mbfutu"));
+					})
+					.set("ai", target => {
+						const player = get.player(),
+							eff1 = get.damageEffect(target, player, player),
+							eff2 = get.recoverEffect(target, player, player);
+						if (target.countCards("h") > 2) {
+							return Math.max(eff1, eff2);
+						}
+						return eff1;
+					})
+					.forResult();
+			},
+			async content(event, trigger, player) {
+				const {
+					targets: [target],
+				} = event;
+				player.addTempSkill("old_mbjiebian_fake");
+				const cards = game.createFakeCards(player.getExpansions("old_mbfutu"));
+				player.directgains(cards, null, "old_mbjiebian");
+				const result = await player.chooseToCompare(target).set("old_mbjiebian", true).set("position", "hs").forResult();
+				if (result.tie || result.winner != player) {
+					return;
+				}
+				const winner = result.winner,
+					loser = winner == player ? target : player;
+				const result2 = await winner
+					.chooseButton(
+						[
+							"劫辩：选择一项",
+							[
+								[
+									["damage", `对${get.translation(loser)}造成1点伤害`],
+									["recover", `令${get.translation(loser)}恢复1点体力并摸一张牌，然后获得其至多两张牌`],
+								],
+								"textbutton",
+							],
+						],
+						true
+					)
+					.set("ai", button => {
+						const { player, loser } = get.event(),
+							{ link } = button;
+						return get[`${link}Effect`](loser, player, player);
+					})
+					.set("loser", loser)
+					.forResult();
+				if (result2?.bool) {
+					if (result2?.links[0] == "damage") {
+						await loser.damage(winner);
+					} else {
+						if (loser.isDamaged()) {
+							await loser.recover(winner);
+						}
+						await loser.draw();
+						await winner.gainPlayerCard(loser, "he", [1, 2], true);
+					}
+				}
+			},
+			subSkill: {
+				fake: {
+					charlotte: true,
+					trigger: {
+						global: ["chooseCardOLBegin", "chooseCardOLEnd"],
+					},
+					filter(event, player) {
+						return event.type == "compare" && !event.directresult && event.getParent().old_mbjiebian;
+					},
+					forced: true,
+					popup: false,
+					firstDo: true,
+					async content(event, trigger, player) {
+						if (event.triggername == "chooseCardOLBegin") {
+							//牌的检测也得重写，毕竟都选到s区域去了
+							trigger._set.push(["position", "hs"]);
+							const originalFilter = trigger.filterCard;
+							trigger._set.push([
+								"filterCard",
+								function (card) {
+									if (typeof originalFilter === "function" && !originalFilter(card)) {
+										return false;
+									}
+									if (get.position(card) == "s") {
+										return card.hasGaintag("old_mbjiebian");
+									}
+									return true;
+								},
+							]);
+						} else {
+							const cards = player.getCards("s", card => card.hasGaintag("old_mbjiebian"));
+							if (cards?.length) {
+								game.deleteFakeCards(cards);
+							}
+							if (!trigger.result[trigger.targets.indexOf(player)].skill) {
+								const card = trigger.result[trigger.targets.indexOf(player)].cards[0],
+									precard = player.getExpansions("old_mbfutu").find(cardx => cardx.cardid == card._cardid);
+								if (precard) {
+									trigger.result[trigger.targets.indexOf(player)].cards = [precard];
+								}
+							}
+						}
+					},
+				},
+			},
+		},
+		old_mbfozong: {
+			audio: "mbfozong",
+			logAudio: (event, player) => {
+				const list = player.getStorage("old_mbfozong");
+				let audios = list.length > 1 ? [5, 6] : list.includes("red") ? [3, 4] : [1, 2];
+				return `mbfozong${audios[["recover", "damage"].indexOf(event.name)]}.mp3`;
+			},
+			forced: true,
+			onremove: true,
+			trigger: {
+				global: ["damageBegin1", "recoverBegin"],
+			},
+			filter(event, player) {
+				const list = player.getStorage("old_mbfozong");
+				let evt = event.getParent("useCard", true),
+					card = event.card;
+				if (evt?.player != player || !card || evt.card != card) {
+					return false;
+				}
+				return (
+					list?.includes(get.color(card, player)) &&
+					player.hasHistory("lose", evtx => {
+						const evt2 = evtx.relatedEvent || evtx.getParent();
+						return evtx.hs?.length && evt2 == evt;
+					})
+				);
+			},
+			async content(event, trigger, player) {
+				trigger.num++;
+			},
+			mod: {
+				ignoredHandcard(card, player) {
+					const list = player.getStorage("old_mbfozong");
+					if (list?.includes(get.color(card, player))) {
+						return true;
+					}
+				},
+				cardDiscardable(card, player, name) {
+					const list = player.getStorage("old_mbfozong");
+					if (name == "phaseDiscard" && list?.includes(get.color(card, player))) {
+						return false;
+					}
+				},
+			},
+			ai: {
+				combo: "old_mbjingtu",
 			},
 		},
 
@@ -16628,7 +17058,7 @@ const lmCharacter = {
 								}
 								return 8 - get.value(card);
 							});
-						("step 1");
+						"step 1";
 						if (!result.bool) {
 							trigger.player.damage();
 						}
@@ -16660,7 +17090,7 @@ const lmCharacter = {
 								}
 								return 8 - get.value(card);
 							});
-						("step 1");
+						"step 1";
 						if (!result.bool) {
 							trigger.player.damage();
 						} else {
@@ -17664,9 +18094,9 @@ const lmCharacter = {
 							var card = get.cardPile2(card => get.type2(card) == type);
 							if (card) target.gain(card, "gain2");
 							else game.log("但牌堆里已经没有", "#y" + get.translation(type) + "牌", "了！");
-							("step 1");
+							"step 1";
 							player.markAuto("old_jiaohua", [lib.skill.old_jiaohua_backup.type]);
-							("step 2");
+							"step 2";
 							if (!["basic", "trick", "equip"].some(type => !player.getStorage("old_jiaohua").includes(type))) {
 								player.popup("教化");
 								player.unmarkAuto("old_jiaohua", player.getStorage("old_jiaohua"));
@@ -17709,7 +18139,7 @@ const lmCharacter = {
 						return player != target && target != _status.event.getTrigger().source && target.countGainableCards(player, "he");
 					})
 					.set("ai", target => get.effect(target, { name: "shunshou_copy2" }, player, player) /** (target.countCards("he")>1?1.5:1)*/);
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					var target = result.targets[0];
 					player.logSkill("oldx_jiebing", target);
@@ -17719,7 +18149,7 @@ const lmCharacter = {
 					player.gain(target, cards, "give", "bySelf");
 					player.showCards(cards, "借兵");
 				} else event.finish();
-				("step 2");
+				"step 2";
 				for (var card of cards) {
 					if (get.type(card) == "equip" && player.hasUseTarget(card) && get.owner(card) == player) {
 						player.chooseUseTarget(card, true);
@@ -17758,7 +18188,7 @@ const lmCharacter = {
 			content() {
 				"step 0";
 				player.chooseToCompare(target);
-				("step 1");
+				"step 1";
 				if (!result.tie) {
 					var players = [player, target];
 					if (result.bool) players.reverse();
@@ -18329,12 +18759,12 @@ const lmCharacter = {
 				"step 0";
 				player.give(cards, target);
 				player.draw(3);
-				("step 1");
+				"step 1";
 				var cards = player.getExpansions("old_jueyong");
 				if (cards.length) player.loseToDiscardpile(cards);
 				player.unmarkSkill("old_jueyong");
 				player.loseHp();
-				("step 2");
+				"step 2";
 				player.skip("phaseDiscard");
 				game.delayx();
 			},
@@ -19547,7 +19977,7 @@ const lmCharacter = {
 						if (get.effect(target, { name: "juedou" }, source, source) >= 10 && button.link[2] == "db_def2" && Math.random() < 0.5) return 10;
 						return 1 + Math.random();
 					});
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					if (result.player == "db_def1") {
 						if (target.hasJudge("bingliang")) player.gainPlayerCard(target, "he", true);
@@ -21045,7 +21475,7 @@ const lmCharacter = {
 							})
 							.set("targets", trigger.targets)
 							.set("card", trigger.card);
-						("step 1");
+						"step 1";
 						if (result.bool) {
 							if (!event.isMine() && !event.isOnline()) {
 								game.delayx();
@@ -21054,7 +21484,7 @@ const lmCharacter = {
 						} else {
 							event.finish();
 						}
-						("step 2");
+						"step 2";
 						if (event.targets) {
 							player.logSkill("old_sbjiang_add", event.targets);
 							trigger.targets.addArray(event.targets);
@@ -21136,11 +21566,11 @@ const lmCharacter = {
 				"step 0";
 				player.awakenSkill(event.name);
 				player.loseMaxHp();
-				("step 1");
+				"step 1";
 				player.changeHujia(2, null, true);
-				("step 2");
+				"step 2";
 				player.draw(3);
-				("step 3");
+				"step 3";
 				player.addSkills(["sbyingzi", "gzyinghun"]);
 			},
 			ai: {
@@ -21193,7 +21623,7 @@ const lmCharacter = {
 				if (!event.targets.length) {
 					event.finish();
 				}
-				("step 1");
+				"step 1";
 				var target = targets.shift();
 				target.damage("nosource");
 				if (targets.length) {
@@ -21234,7 +21664,7 @@ const lmCharacter = {
 					content() {
 						"step 0";
 						target.damage("fire");
-						("step 1");
+						"step 1";
 						var targets = game.filterPlayer(current => {
 							if (current == player || current == target) {
 								return false;
@@ -21524,13 +21954,13 @@ const lmCharacter = {
 				if (cards.length) player.loseToDiscardpile(cards);
 				var bool = player.getAllHistory("useSkill", evt => evt.skill == "old_sbguanxing").length > 1;
 				event.num = Math.min(7, bool ? cards.length + 1 : 7);
-				("step 1");
+				"step 1";
 				var cards2 = get.cards(num);
 				player.$gain2(cards2, false);
 				game.log(player, "将", cards2, "置于了武将牌上");
 				player.loseToSpecial(cards2, "old_sbguanxing").visible = true;
 				player.markSkill("old_sbguanxing");
-				("step 2");
+				"step 2";
 				var cards = player.getCards("s", card => card.hasGaintag("old_sbguanxing"));
 				if (cards.length) {
 					player
@@ -21559,7 +21989,7 @@ const lmCharacter = {
 							return moved[1].length;
 						});
 				} else event._result = { bool: false };
-				("step 3");
+				"step 3";
 				if (result.bool) {
 					var cards = result.moved[1];
 					player.loseToDiscardpile(cards, ui.cardPile, "insert").log = false;
@@ -21667,7 +22097,7 @@ const lmCharacter = {
 					content() {
 						"step 0";
 						target.damage("fire");
-						("step 1");
+						"step 1";
 						var targets = game.filterPlayer(current => {
 							if (current == player || current == target) {
 								return false;
@@ -21975,7 +22405,7 @@ const lmCharacter = {
 				if (cards.length) player.loseToDiscardpile(cards);
 				var num = player.countMark("oldx_sbguanxingx") - 1;
 				event.num = Math.max(0, 7 - lib.skill.oldx_sbguanxing.getNum * num);
-				("step 1");
+				"step 1";
 				if (num) {
 					var cards2 = get.cards(num);
 					player.$gain2(cards2, false);
@@ -21983,7 +22413,7 @@ const lmCharacter = {
 					player.loseToSpecial(cards2, "oldx_sbguanxing").visible = true;
 					player.markSkill("oldx_sbguanxing");
 				}
-				("step 2");
+				"step 2";
 				var cards = player.getCards("s", card => card.hasGaintag("oldx_sbguanxing"));
 				if (cards.length) {
 					player
@@ -22012,7 +22442,7 @@ const lmCharacter = {
 							return moved[1].length;
 						});
 				} else event._result = { bool: false };
-				("step 3");
+				"step 3";
 				if (result.bool) {
 					var cards = result.moved[1];
 					player.loseToDiscardpile(cards, ui.cardPile, "insert").log = false;
@@ -22121,7 +22551,7 @@ const lmCharacter = {
 					var att = get.attitude(player, target);
 					return 3 - get.sgn(att) + Math.abs(att / 1000);
 				});
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					var targets = result.targets;
 					targets.sortBySeat();
@@ -22129,7 +22559,7 @@ const lmCharacter = {
 					player.logSkill("old_sbzaiqi", targets);
 					player.removeCharge(targets.length);
 				} else event.finish();
-				("step 2");
+				"step 2";
 				var target = targets.shift();
 				event.target = target;
 				if (!target.countCards("he")) event._result = { bool: false };
@@ -22144,7 +22574,7 @@ const lmCharacter = {
 						})
 						.set("eff", get.recoverEffect(player, player, target))
 						.set("att", get.attitude(target, player));
-				("step 3");
+				"step 3";
 				target.line(player);
 				if (result.bool) {
 					player.recover();
@@ -22190,13 +22620,13 @@ const lmCharacter = {
 			content() {
 				"step 0";
 				player.draw();
-				("step 1");
+				"step 1";
 				if (player.canCompare(trigger.target)) {
 					player.chooseToCompare(trigger.target);
 				} else {
 					event.finish();
 				}
-				("step 2");
+				"step 2";
 				if (result.bool) {
 					player.addTempSkill("old_sblieren_damage");
 					if (!trigger.card.storage) {
@@ -22231,7 +22661,7 @@ const lmCharacter = {
 							})
 							.set("targeted", target)
 							.set("ai", targetx => get.damageEffect(targetx, _status.event.player, _status.event.player));
-						("step 1");
+						"step 1";
 						if (result.bool) {
 							var target = result.targets[0];
 							player.logSkill("old_sblieren_damage", target);
@@ -22273,7 +22703,7 @@ const lmCharacter = {
 					var player = _status.event.player;
 					return Math.max(0, target.getUseValue({ name: "nanman" })) * get.attitude(player, target) * (target == player ? 0.5 : 1);
 				});
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					var target = result.targets[0];
 					player.logSkill("old_sbjuxiang", target);
@@ -23232,7 +23662,7 @@ const lmCharacter = {
 						break;
 					}
 				}
-				("step 1");
+				"step 1";
 				var all = event.num;
 				player.draw((all ? 1 + player.countMark("old_sbtongye") : 0) + cards.length);
 			},
@@ -23280,7 +23710,7 @@ const lmCharacter = {
 						if (Math.random() < 0.3) return "变化";
 						return "不变";
 					});
-				("step 1");
+				"step 1";
 				if (result.control == "变化") {
 					player.addSkill("old_sbtongye_change", 1);
 					player.chat("变！");
@@ -23606,14 +24036,14 @@ const lmCharacter = {
 						return -get.effect(target, trigger.card, trigger.player, _status.event.player);
 					})
 					.set("targets", trigger.targets);
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					player.logSkill("old_sbfenwei", result.targets);
 					player.awakenSkill("old_sbfenwei");
 					trigger.getParent().excluded.addArray(result.targets);
 					event.num = Math.min(4, result.targets.length);
 				} else event.finish();
-				("step 2");
+				"step 2";
 				var cards = [];
 				for (var i = 0; i < num; i++) {
 					var card = get.cardPile2(function (card) {
@@ -26214,7 +26644,7 @@ const lmCharacter = {
 			content() {
 				"step 0";
 				player.draw(player.hp);
-				("step 1");
+				"step 1";
 				if (
 					player.getHistory("sourceDamage").length ||
 					player.getHistory("gain", function (evt) {
@@ -26252,7 +26682,7 @@ const lmCharacter = {
 						return [0, 1].randomGet();
 					})
 					.set("source", trigger.source);
-				("step 1");
+				"step 1";
 				if (result.control != "cancel2") {
 					player.logSkill("old_yuzhang", trigger.source);
 					player.removeMark("old_twjingce", 1);
@@ -26392,13 +26822,13 @@ const lmCharacter = {
 								.set("ai", function (target) {
 									return get.attitude(player, target) * Math.sqrt(target.countCards("h") + 1);
 								});
-							("step 1");
+							"step 1";
 							if (result.bool) {
 								player.logSkill("old_zhenshan", result.targets);
 								player.swapHandcards(result.targets[0]);
 								delete event.result.skill;
 							} else event.finish();
-							("step 2");
+							"step 2";
 							game.delayx();
 						},
 					};
@@ -26666,7 +27096,7 @@ const lmCharacter = {
 						return _status.event.choice;
 					})
 					.set("choice", skills.sort((a, b) => (map[b](target, player) || 0.5) - (map[a](target, player) || 0.5))[0]);
-				("step 1");
+				"step 1";
 				var skill = result.control;
 				player.addSkills(skill);
 				event.old_twbudao_skill = skill;
@@ -26675,7 +27105,7 @@ const lmCharacter = {
 					if (player.identity == "nei") return 0;
 					return get.attitude(player, target);
 				});
-				("step 2");
+				"step 2";
 				if (result.bool) {
 					var target = result.targets[0];
 					event.target = target;
@@ -26686,7 +27116,7 @@ const lmCharacter = {
 					else if (cards.length == 1) event._result = { bool: true, cards: cards };
 					else target.chooseCard("he", true, "交给" + get.translation(player) + "一张牌作为学费");
 				} else event.finish();
-				("step 3");
+				"step 3";
 				if (result.bool) target.give(result.cards, player);
 			},
 			mark: true,
@@ -26724,7 +27154,7 @@ const lmCharacter = {
 						return !target.hasSkill("old_twxiongjun");
 					})
 					.set("ai", target => get.attitude(player, target) - 2);
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					var target = result.targets[0];
 					player.logSkill("old_twjuntun", target);
@@ -26827,7 +27257,7 @@ const lmCharacter = {
 			content() {
 				"step 0";
 				player.chooseTarget("言誓：选择一名其他角色", lib.filter.notMe, true).set("ai", target => get.attitude(_status.event.player, target));
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					var target = result.targets[0];
 					player.logSkill("old_twyanshi", target);
@@ -26921,11 +27351,11 @@ const lmCharacter = {
 					avengers = [player];
 				}
 				event.avengers = avengers;
-				("step 1");
+				"step 1";
 				var avenger = event.avengers.shift();
 				avenger.line(trigger.source, "fire");
 				trigger.source.damage(avenger, avenger.hp);
-				("step 2");
+				"step 2";
 				if (event.avengers.length && trigger.source.isIn()) {
 					event.goto(1);
 				}
@@ -28137,7 +28567,7 @@ const lmCharacter = {
 						}
 						return 1 - get.attitude(player, target);
 					});
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					var targets = result.targets.sortBySeat();
 					event.targets = targets;
@@ -28147,13 +28577,13 @@ const lmCharacter = {
 				} else {
 					event.finish();
 				}
-				("step 2");
+				"step 2";
 				var card = result.cards[0];
 				player.line(targets[0]);
 				player.showCards(card, get.translation(player) + "对" + get.translation(targets[0]) + "发动了【媵予】");
 				event.cards.push(card);
 				player.choosePlayerCard(targets[1], true, "h");
-				("step 3");
+				"step 3";
 				var card = result.cards[0];
 				player.line(targets[1]);
 				player.showCards(card, get.translation(player) + "对" + get.translation(targets[1]) + "发动了【媵予】");
@@ -28161,7 +28591,7 @@ const lmCharacter = {
 				if (get.suit(cards[0], targets[0]) == get.suit(cards[1], targets[1])) {
 					event.finish();
 				}
-				("step 4");
+				"step 4";
 				var str1 = get.translation(targets[0]),
 					str2 = get.translation(targets[1]);
 				player
@@ -28169,7 +28599,7 @@ const lmCharacter = {
 					.set("choiceList", ["令" + str1 + "获得" + str2 + "的" + get.translation(cards[1]), "令" + str2 + "获得" + str1 + "的" + get.translation(cards[0])])
 					.set("goon", get.attitude(player, targets[0]) > 0 ? 0 : 1)
 					.set("ai", () => _status.event.goon);
-				("step 5");
+				"step 5";
 				if (result.control != "cancel2") {
 					var i = result.index;
 					targets[1 - i].give(cards[1 - i], targets[i], "give");
@@ -28201,7 +28631,7 @@ const lmCharacter = {
 					player.storage.old_dcyingyu = true;
 				}
 				player.give(cards, target);
-				("step 1");
+				"step 1";
 				var list = [];
 				for (var i of cards) {
 					list.add(get.suit(i, player));
@@ -28847,7 +29277,7 @@ const lmCharacter = {
 			content() {
 				"step 0";
 				player.damage("nosource");
-				("step 1");
+				"step 1";
 				if (game.countPlayer() < 2) event.finish();
 				if (game.countPlayer() == 2)
 					event._result = {
@@ -28872,7 +29302,7 @@ const lmCharacter = {
 							return target == get.event().aiTargets[ui.selected.targets.length] ? 10 : 0;
 						})
 						.set("aiTargets", lib.skill.old_mbhuiyao.getUnrealDamageTargets(player, [game.filterPlayer(i => i != player), game.filterPlayer()], true));
-				("step 2");
+				"step 2";
 				if (result.bool) {
 					var targets = result.targets;
 					player.line2(targets, "green");
@@ -29002,7 +29432,7 @@ const lmCharacter = {
 						hp = target.getHp();
 					return len + target.isTurnedOver() * 2 + (1.5 * Math.min(4, target.getDamagedHp())) / (hp + 1);
 				});
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					var target = result.targets[0];
 					event.target = target;
@@ -29022,14 +29452,14 @@ const lmCharacter = {
 							.set("len", len);
 					}
 				} else event.finish();
-				("step 2");
+				"step 2";
 				if (result.index == 1) {
 					target.recover();
 					event.finish();
 				} else target.draw(Math.max(lib.skill.old_mbquesong.getNum(target), 1));
-				("step 3");
+				"step 3";
 				target.link(false);
-				("step 4");
+				"step 4";
 				target.turnOver(false);
 			},
 			getNum(player) {
@@ -29972,7 +30402,7 @@ const lmCharacter = {
 						return _status.event.controls[list.indexOf(num)];
 					})
 					.set("prompt", get.prompt2("miniqinyin"));
-				("step 1");
+				"step 1";
 				if (result.control != "cancel2") {
 					player.logSkill("miniqinyin");
 					if (result.control == "失去体力") game.playAudio("skill", "qinyin2");
@@ -29983,7 +30413,7 @@ const lmCharacter = {
 						event.finish();
 					}
 				} else event.finish();
-				("step 2");
+				"step 2";
 				game.delayx();
 			},
 			ai: { expose: 0.2 },
@@ -30018,7 +30448,7 @@ const lmCharacter = {
 						var player = _status.event.player;
 						return -get.sgn(get.attitude(player, target)) * target.countCards("he");
 					});
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					var target = result.targets[0];
 					player.logSkill("minimeihun", target);
@@ -30042,7 +30472,7 @@ const lmCharacter = {
 						})
 						.set("target", target);
 				} else event.finish();
-				("step 2");
+				"step 2";
 				var suit = result.control;
 				player.chat(get.translation(suit + 2));
 				game.log(player, "选择了", "#y" + get.translation(suit + 2));
@@ -30082,7 +30512,7 @@ const lmCharacter = {
 				"step 0";
 				event.list = [];
 				targets[0].chooseToCompare(targets[1]);
-				("step 1");
+				"step 1";
 				for (var target of targets) {
 					if (result.winner !== target) event.list.push(target);
 				}
@@ -30108,14 +30538,14 @@ const lmCharacter = {
 						return suits[0];
 					})
 					.set("list", event.list);
-				("step 2");
+				"step 2";
 				var suit = result.control;
 				if (suit != "cancel2") {
 					player.chat(get.translation(suit + 2));
 					game.log(player, "选择了", "#y" + get.translation(suit + 2));
 					event.suit = suit;
 				} else event.finish();
-				("step 3");
+				"step 3";
 				var target = event.list.shift();
 				event.target = target;
 				player.line(target);
@@ -30125,13 +30555,13 @@ const lmCharacter = {
 						.chooseControl()
 						.set("choiceList", ["交给" + get.translation(player) + "所有的" + get.translation(event.suit) + "牌", "不能使用或打出" + get.translation(event.suit) + "牌直到你的下个回合结束"])
 						.set("ai", () => 1);
-				("step 4");
+				"step 4";
 				if (result.index == 0) player.gain(target.getCards("he", { suit: event.suit }), target, "giveAuto");
 				else {
 					target.addTempSkill("minihuoxin_use", { player: "phaseEnd" });
 					target.markAuto("minihuoxin_use", [event.suit]);
 				}
-				("step 5");
+				"step 5";
 				if (event.list.length) event.goto(3);
 			},
 			ai: {
@@ -30169,7 +30599,7 @@ const lmCharacter = {
 				}).judge2 = function (result) {
 					return result.bool ? true : false;
 				};
-				("step 1");
+				"step 1";
 				if (result.bool) player.recover();
 			},
 		},
@@ -30243,7 +30673,7 @@ const lmCharacter = {
 							var player = _status.event.player;
 							return get.damageEffect(target, player, player);
 						});
-						("step 1");
+						"step 1";
 						if (result.bool) {
 							var targets = result.targets.sortBySeat();
 							player.logSkill("wechattianfa", targets);
@@ -30434,7 +30864,7 @@ const lmCharacter = {
 						}
 						break;
 				}
-				("step 1");
+				"step 1";
 				if (result.bool) {
 					switch (result.links[0][2]) {
 						case "sw_guilongzhanyuedao":
@@ -31335,6 +31765,17 @@ const lmCharacter = {
 		old_scsxiaolu: "宵赂",
 		old_scsxiaolu_info: "出牌阶段限一次。你可以摸两张牌，然后选择一项：1.弃置三张手牌；2.将三张手牌交给一名其他角色。",
 		old_scs_gaowang: "高望",
+
+		old_mb_zerong: "旧手杀笮融",
+		old_mb_zerong_prefix: "旧|手杀",
+		old_mbfutu: "浮图",
+		old_mbfutu_info: "①一名角色的回合结束时，若你本回合造成的伤害值/令任意角色回复的体力值为全场最高，你将牌堆顶首张黑色/红色牌置于武将牌上，称为“业”。②你受到伤害时，可以弃置一张“业”并防止此伤害。",
+		old_mbjingtu: "净土",
+		old_mbjingtu_info: `限定技，出牌阶段，你可选择一项：1.获得所有黑色“业”并对一名角色造成等量伤害；2.获得所有红色“业”，令一名角色增加等量点体力上限并恢复等量体力；3.${get.poptip("rule_beishui")}，两种颜色的“业”数量相同。然后你失去${get.poptip("old_mbfutu")}并获得${get.poptip("old_mbfozong")}。`,
+		old_mbjiebian: "劫辩",
+		old_mbjiebian_info: "一名角色的出牌阶段结束时，若本阶段没有角色受到过伤害，你可与当前回合角色或体力值最低的角色拼点（你因此拼点时可以使用“业”进行拼点），若你赢，你选择一项：1.对没赢的角色造成1点伤害；2.令没赢的角色恢复1点体力并摸一张牌，然后获得其至多两张牌。",
+		old_mbfozong: "佛宗",
+		old_mbfozong_info: `锁定技，与你因${get.poptip("old_mbjingtu")}获得的牌颜色相同的手牌不计入手牌上限，造成的伤害值和恢复值+1。`,
 
 		old_mb_liuhui: "旧数刘徽",
 		old_mb_liuhui_prefix: "旧|数",
