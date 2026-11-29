@@ -12506,7 +12506,7 @@ const lmCharacter = {
 		},
 		old_dcduorui: {
 			audio: "drlt_duorui",
-			trigger: { source: "damageBegin1" },
+			trigger: { source: "damageBegin3" },
 			filter(event, player) {
 				return player !== event.player && (event.player.hasEnabledSlot() || lib.skill.old_dcduorui.getSkills(event.player).length > 0);
 			},
