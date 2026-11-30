@@ -191,7 +191,7 @@ export let config = {
 	banDefaultNickname: {
 		name: "禁止默认昵称加入",
 		init: true,
-		intro: "开启后，昵称为“无名玩家”、“请修改昵称”或“点击修改昵称”的玩家无法加入你创建的房间。<br>仅房主需要开启此项，客机无需安装本扩展。",
+		intro: "开启后，昵称为“无名玩家”、“请修改昵称”或“点击修改昵称”的玩家无法加入你创建的房间。",
 	},
 	fileimport: {
 		name: "导入交互素材",
@@ -254,7 +254,7 @@ export let config = {
 	},
 	initCardNum: {
 		name: "初始手牌数",
-		intro: "设置所有玩家的初始手牌数，可填0-10，默认为4。<br>只替换本体的4张基准，如单挑模式按体力上限摸牌、斗地主叫地主多摸牌等特殊规则保持不变。",
+		intro: "设置所有玩家的初始手牌数，可填0-10，默认为4。<br>特殊规则保持不变。",
 		init: "4",
 		input: true,
 		onblur: function () {
@@ -266,11 +266,6 @@ export let config = {
 			game.saveConfig("extension_星之梦_initCardNum", value);
 		},
 	},
-	scsEnhance: {
-		name: "增强十常侍",
-		init: false,
-		intro: "开启后，将十常侍增强为最强版本。",
-	},
 	zxEnhance: {
 		name: "增强郑玄",
 		init: false,
@@ -280,11 +275,6 @@ export let config = {
 		name: "修改孙翊【凶疑】",
 		init: false,
 		intro: "开启后，将孙翊【凶疑】修改为可选择替换sp徐氏。",
-	},
-	zrEnhance: {
-		name: "增强笮融【浮图】",
-		init: false,
-		intro: "开启后，修改浮图的全场最高判定。",
 	},
 	tmEnhance: {
 		name: "增强【天命】",

@@ -69,6 +69,7 @@ const characterTitles = {
 	old_hansong: "楚国之望",
 	old_star_dingfeng: "廓清阶陛",
 	old_star_fazheng: "定军佐功",
+	old_star_zhugejin: "怀玉之臣",
 
 	//限定专属
 	old_lizhaoyi: "贞骨陨玉",
@@ -97,6 +98,7 @@ const characterTitles = {
 	old_dc_sb_zhuran: "孤城镇岳",
 	old_dc_sb_dengai: "奇锋厄川",
 	old_dc_sb_guanyu: "单刀赴会",
+	old_dc_sb_xusheng: "穰苴之风",
 	old_wu_zhugeliang: "忠武良弼",
 	old_wu_guanyu: "义武千秋",
 	old_wu_huangfusong: "襄武翼汉",
@@ -119,6 +121,13 @@ const characterTitles = {
 	oldx_mb_shen_jiangwei: "烟雨济世",
 
 	//移动版
+	old_shichangshi: "祸乱纲常",
+	old_zhaozhong: "奉天司鸣",
+	old_xiayun: "截谋囚鸟",
+	old_hankui: "嘲嬉弄权",
+	old_gaowang: "龙凤交欢",
+
+	old_mb_zerong: "持宗事魔",
 	old_mb_liuhui: "数圣",
 	old_mb_sunquan: "", // 未定义称号
 	old_mb_caomao: "向死存魏",
@@ -139,6 +148,7 @@ const characterTitles = {
 	old_fuqian: "危汉绝勇",
 	old_mb_sp_zhenji: "明珠锦玉",
 	old_mb_zhuzhi: "功崇信重",
+	old_mb_shen_lvbu: "修罗之道",
 
 	//谋攻篇
 	old_sb_caopi: "魏文帝",

@@ -94,6 +94,7 @@ const characterReplaces = {
 	xuelingyun: ["old_ol_xuelingyun"],
 	xuhuang: ["old_sb_xuhuang"],
 	xunyu: ["old_clan_xunyu", "old_dc_sb_xunyu"],
+	xusheng: ["old_dc_sb_xusheng"],
 	xushu: ["old_dc_xushu", "old_friend_xushu"],
 	xuyou: ["old_dc_sb_xuyou"],
 	yangfeng: ["old_ol_yangfeng"],
@@ -105,6 +106,7 @@ const characterReplaces = {
 	re_yuanshao: ["old_sb_yuanshao"],
 	yuanshu: ["old_jm_yuanshu"],
 	yuji: ["old_pot_yuji"],
+	zerong: ["old_mb_zerong"],
 	zhangchunhua: ["old_re_zhangchunhua"],
 	zhangfei: ["diy_zhangfei"],
 	zhanghe: ["old_sb_zhanghe"],
@@ -119,7 +121,7 @@ const characterReplaces = {
 	zhonghui: ["old_clan_zhonghui", "old_xin_zhonghui"],
 	zhoubuyi: ["old_yj_zhoubuyi"],
 	zhugeguo: ["old_huan_zhugeguo"],
-	zhugejin: ["old_zhugejin", "old_sb_zhugejin"],
+	zhugejin: ["old_zhugejin", "old_star_zhugejin", "old_sb_zhugejin"],
 	tw_zhugejun: ["old_dc_zhugejun"],
 	sp_zhugeliang: ["old_sb_sp_zhugeliang", "oldx_sb_sp_zhugeliang"],
 	zhugeliang: ["old_dc_sb_zhugeliang", "old_wu_zhugeliang", "old_huan_zhugeliang"],
@@ -164,7 +166,7 @@ const characterReplaces = {
 	dc_zhushuo: ["old_dc_zhushuo", "dc_zhushuo"],
 
 	//十常侍
-	lm_shichangshi: ["lm_shichangshi"],
+	shichangshi: ["lm_shichangshi", "old_shichangshi"],
 	zhangrang: ["old_ol_sb_zhangrang", "lm_zhangrang"],
 	ol_zhaozhong: ["lm_zhaozhong"],
 	lm_sunzhang: ["lm_sunzhang"],
@@ -196,7 +198,7 @@ const characterReplaces = {
 	shen_ganning: ["sw_ganning"],
 
 	shen_huatuo: ["old_dc_shen_huatuo"],
-	shen_lvbu: ["sw_lvbu"],
+	shen_lvbu: ["old_mb_shen_lvbu", "sw_lvbu"],
 	shen_zhangjiao: ["sw_zhangjiao"],
 	shen_diaochan: ["sw_diaochan"],
 };
