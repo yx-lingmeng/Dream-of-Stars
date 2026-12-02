@@ -10759,10 +10759,22 @@ const lmCharacter = {
 					audio: "dcsbzhenyu",
 					charlotte: true,
 					init(player, skill) {
-						player.disableSkill(skill, "old_dcsbzhenyu");
+						game.broadcastAll(
+							(player, skill) => {
+								player.disableSkill(skill, "old_dcsbzhenyu");
+							},
+							player,
+							skill
+						);
 					},
 					onremove(player, skill) {
-						player.enableSkill(skill);
+						game.broadcastAll(
+							(player, skill) => {
+								player.enableSkill(skill);
+							},
+							player,
+							skill
+						);
 					},
 					trigger: {
 						player: "useCard",
@@ -16432,7 +16444,10 @@ const lmCharacter = {
 							trigger.num = Math.max(0, trigger.num + record[0]);
 							return;
 						}
-						const list = [2 + record[0], player.getCardUsable("sha", true), player.getHandcardLimit(), player.getHp()];
+						// 无次数限制效果（诸葛连弩、咆哮等）不参与出杀次数的增减：改按基础次数与本技能累计修正计算
+						const usableSha = player.getCardUsable("sha", true);
+						const shaNum = usableSha === Infinity ? 1 + record[1] : usableSha;
+						const list = [2 + record[0], shaNum, player.getHandcardLimit(), player.getHp()];
 						const prompt = trigger.name == "phaseJieshu" ? `是否令一项数值-1并发动一次${get.poptip("mbcaiqiu")}？` : `令一项数值+1`;
 						const choiceList = [
 							["draw", `摸牌阶段摸牌数(${list[0]})`],
@@ -19055,7 +19070,7 @@ const lmCharacter = {
 				return player.countMark("baonu") >= 2 && game.hasPlayer(target => lib.skill.old_mbwuqian.filterTarget(null, player, target));
 			},
 			filterTarget(card, player, target) {
-				return target !== player && !target.getStorage("mbwuqian_targeted").includes(player);
+				return target !== player && !target.getStorage("old_mbwuqian_targeted").includes(player);
 			},
 			async content(event, trigger, player) {
 				const { target } = event;
@@ -19086,6 +19101,7 @@ const lmCharacter = {
 			subSkill: {
 				targeted: {
 					charlotte: true,
+					onremove: true,
 					init(player, skill) {
 						player.addTip(skill, `${get.translation(skill)} 防具失效`);
 					},
@@ -19109,7 +19125,10 @@ const lmCharacter = {
 					silent: true,
 					forceDie: true,
 					async content(event, trigger, player) {
-						for (const target of game.filterPlayer()) target.unmarkAuto("old_mbwuqian_targeted", [player]);
+						for (const target of game.filterPlayer()) {
+							target.unmarkAuto("old_mbwuqian_targeted", [player]);
+							target.updateMarks("old_mbwuqian_targeted");
+						}
 						player.removeSkill(event.name);
 					},
 				},
@@ -19120,6 +19139,7 @@ const lmCharacter = {
 						return lib.skill.old_mbwuqian.getTargets(player) > 0;
 					},
 					forced: true,
+					locked: false,
 					async content(event, trigger, player) {
 						const num = lib.skill.old_mbwuqian.getTargets(player);
 						const cards = [];
@@ -31932,7 +31952,7 @@ const lmCharacter = {
 		old_mb_shen_lvbu: "旧手杀神吕布",
 		old_mb_shen_lvbu_prefix: "旧|手杀神",
 		old_mbwuqian: "无前",
-		old_mbwuqian_info: `①出牌阶段，你可以弃置2枚“暴怒”并选择一名其他角色，直到你下次使用伤害牌但未造成伤害，其防具牌失效且你获得${get.poptip("wushuang")}。②你使用【杀】的次数上限+X（X为你〖无前①〗选择的角色数）。③结束阶段，若你的手牌中没有伤害牌，你随机获得一张伤害牌。`,
+		old_mbwuqian_info: `①出牌阶段，你可以弃置2枚“暴怒”并选择一名其他角色，直到你下次使用伤害牌但未造成伤害，其防具牌失效且你获得${get.poptip("wushuang")}。②你使用【杀】的次数上限+X。③结束阶段你随机获得X张伤害牌（X为你〖无前①〗选择的角色数）。`,
 
 		//谋攻篇
 		old_sb_caopi: "牢谋曹丕",
