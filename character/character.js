@@ -758,7 +758,7 @@ const characters = {
 		sex: "male",
 		group: "wu",
 		hp: 4,
-		skills: ["old_dcshenduan", "old_dckegou", "dcdixian"],
+		skills: ["oldx_dcshenduan", "oldx_dckegou", "dcdixian"],
 		img: "image/character/wu_lukang.jpg",
 		dieAudios: ["wu_lukang"],
 		clans: ["吴郡陆氏"],

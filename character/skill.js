@@ -10759,10 +10759,22 @@ const lmCharacter = {
 					audio: "dcsbzhenyu",
 					charlotte: true,
 					init(player, skill) {
-						player.disableSkill(skill, "old_dcsbzhenyu");
+						game.broadcastAll(
+							(player, skill) => {
+								player.disableSkill(skill, "old_dcsbzhenyu");
+							},
+							player,
+							skill
+						);
 					},
 					onremove(player, skill) {
-						player.enableSkill(skill);
+						game.broadcastAll(
+							(player, skill) => {
+								player.enableSkill(skill);
+							},
+							player,
+							skill
+						);
 					},
 					trigger: {
 						player: "useCard",
@@ -12253,7 +12265,7 @@ const lmCharacter = {
 		},
 
 		//武陆抗
-		old_dcshenduan: {
+		oldx_dcshenduan: {
 			audio: "dcshenduan",
 			trigger: { global: "chooseToCompareBegin" },
 			filter(event, player) {
@@ -12276,7 +12288,7 @@ const lmCharacter = {
 					.forResult();
 			},
 			async content(event, trigger, player) {
-				const cards = lib.skill.old_dcshenduan.getExtreCard("max");
+				const cards = lib.skill.oldx_dcshenduan.getExtreCard("max");
 				await game.cardsGotoOrdering(cards);
 				if (!trigger.fixedResult) {
 					trigger.fixedResult = {};
@@ -12304,7 +12316,7 @@ const lmCharacter = {
 				}
 				return cards;
 			},
-			group: ["old_dcshenduan_effect"],
+			group: ["oldx_dcshenduan_effect"],
 			subSkill: {
 				effect: {
 					audio: "dcshenduan",
@@ -12313,7 +12325,7 @@ const lmCharacter = {
 						if (event.preserve || event.result?.cancelled) {
 							return false;
 						}
-						if (!lib.skill.old_dcshenduan_effect.logTarget(event, player).length) {
+						if (!lib.skill.oldx_dcshenduan_effect.logTarget(event, player).length) {
 							return false;
 						}
 						if (event.name == "compareMultiple") {
@@ -12334,7 +12346,7 @@ const lmCharacter = {
 								[event.target, event.num2, event.card2],
 							];
 						}
-						event.set("old_dcshenduan_list", list);
+						event.set("oldx_dcshenduan_list", list);
 						return list
 							.filter(arr => arr[1] == 13)
 							.map(arr => arr[0])
@@ -12345,7 +12357,7 @@ const lmCharacter = {
 					async content(event, trigger, player) {
 						const targets = [player].concat(event.targets.sortBySeat());
 						for (const target of targets) {
-							const card = lib.skill.old_dcshenduan.getExtreCard("min");
+							const card = lib.skill.oldx_dcshenduan.getExtreCard("min");
 							if (card) {
 								game.log(target, "从牌堆获得一张牌");
 								await target.gain(card, "draw");
@@ -12355,7 +12367,7 @@ const lmCharacter = {
 						}
 						const putter = trigger.name == "compareMultiple" ? trigger.winner : trigger.result.winner;
 						if (putter?.isIn()) {
-							const card = trigger.old_dcshenduan_list?.filter(arr => arr[0] === putter)[0][2];
+							const card = trigger.oldx_dcshenduan_list?.filter(arr => arr[0] === putter)[0][2];
 							if (get.owner(card)) {
 								return;
 							}
@@ -12366,7 +12378,7 @@ const lmCharacter = {
 				},
 			},
 		},
-		old_dckegou: {
+		oldx_dckegou: {
 			audio: "dckegou",
 			enable: "phaseUse",
 			trigger: { global: "phaseEnd" },
@@ -12375,12 +12387,12 @@ const lmCharacter = {
 					return false;
 				}
 				if (event.name == "chooseToUse") {
-					return !player.hasSkill("old_dcshenduan_used");
+					return !player.hasSkill("oldx_dcshenduan_used");
 				}
 				return _status.currentPhase != player && (player.hasHistory("useCard") || player.hasHistory("respond"));
 			},
 			precontent() {
-				player.addTempSkill("old_dcshenduan_used", "phaseUseAfter");
+				player.addTempSkill("oldx_dcshenduan_used", "phaseUseAfter");
 			},
 			filterTarget(card, player, target) {
 				return player.canCompare(target);
@@ -12396,7 +12408,7 @@ const lmCharacter = {
 				while (player.canCompare(target)) {
 					const result = await player.chooseToCompare(target).forResult();
 					if (result.bool) {
-						const cards = lib.skill.old_dcshenduan.getExtreCard("min", Math.min(3, Math.abs(result.num1 - result.num2)));
+						const cards = lib.skill.oldx_dcshenduan.getExtreCard("min", Math.min(3, Math.abs(result.num1 - result.num2)));
 						if (cards.length) {
 							await player.gain(cards, "gain2");
 						}
@@ -16432,7 +16444,10 @@ const lmCharacter = {
 							trigger.num = Math.max(0, trigger.num + record[0]);
 							return;
 						}
-						const list = [2 + record[0], player.getCardUsable("sha", true), player.getHandcardLimit(), player.getHp()];
+						// 无次数限制效果（诸葛连弩、咆哮等）不参与出杀次数的增减：改按基础次数与本技能累计修正计算
+						const usableSha = player.getCardUsable("sha", true);
+						const shaNum = usableSha === Infinity ? 1 + record[1] : usableSha;
+						const list = [2 + record[0], shaNum, player.getHandcardLimit(), player.getHp()];
 						const prompt = trigger.name == "phaseJieshu" ? `是否令一项数值-1并发动一次${get.poptip("mbcaiqiu")}？` : `令一项数值+1`;
 						const choiceList = [
 							["draw", `摸牌阶段摸牌数(${list[0]})`],
@@ -19055,7 +19070,7 @@ const lmCharacter = {
 				return player.countMark("baonu") >= 2 && game.hasPlayer(target => lib.skill.old_mbwuqian.filterTarget(null, player, target));
 			},
 			filterTarget(card, player, target) {
-				return target !== player && !target.getStorage("mbwuqian_targeted").includes(player);
+				return target !== player && !target.getStorage("old_mbwuqian_targeted").includes(player);
 			},
 			async content(event, trigger, player) {
 				const { target } = event;
@@ -19086,6 +19101,7 @@ const lmCharacter = {
 			subSkill: {
 				targeted: {
 					charlotte: true,
+					onremove: true,
 					init(player, skill) {
 						player.addTip(skill, `${get.translation(skill)} 防具失效`);
 					},
@@ -19109,7 +19125,10 @@ const lmCharacter = {
 					silent: true,
 					forceDie: true,
 					async content(event, trigger, player) {
-						for (const target of game.filterPlayer()) target.unmarkAuto("old_mbwuqian_targeted", [player]);
+						for (const target of game.filterPlayer()) {
+							target.unmarkAuto("old_mbwuqian_targeted", [player]);
+							target.updateMarks("old_mbwuqian_targeted");
+						}
 						player.removeSkill(event.name);
 					},
 				},
@@ -19120,6 +19139,7 @@ const lmCharacter = {
 						return lib.skill.old_mbwuqian.getTargets(player) > 0;
 					},
 					forced: true,
+					locked: false,
 					async content(event, trigger, player) {
 						const num = lib.skill.old_mbwuqian.getTargets(player);
 						const cards = [];
@@ -31658,10 +31678,10 @@ const lmCharacter = {
 
 		old_wu_lukang: "旧武陆抗",
 		old_wu_lukang_prefix: "旧|武",
-		old_dcshenduan: "审断",
-		old_dcshenduan_info: "①你发起拼点或成为拼点的目标时，可弃置一张牌，然后用牌堆中点数最大的牌拼点。<br>②有角色拼点后，你与本次用K拼点的角色各摸一张牌堆中点数最小的牌，赢的角色将其拼点牌置于牌堆底。",
-		old_dckegou: "克构",
-		old_dckegou_info: "出牌阶段限一次或你使用或打出过牌且不为你的回合结束时，你可与一名其他角色拼点。若你赢，你获得牌堆中X个不同较小点数的牌各一张（X为拼点牌点数的差值且最多为3）；若你没赢，其视为对你使用一张【杀】，然后你可以继续与其拼点并重复上述流程。",
+		oldx_dcshenduan: "审断",
+		oldx_dcshenduan_info: "①你发起拼点或成为拼点的目标时，可弃置一张牌，然后用牌堆中点数最大的牌拼点。<br>②有角色拼点后，你与本次用K拼点的角色各摸一张牌堆中点数最小的牌，赢的角色将其拼点牌置于牌堆底。",
+		oldx_dckegou: "克构",
+		oldx_dckegou_info: "出牌阶段限一次或你使用或打出过牌且不为你的回合结束时，你可与一名其他角色拼点。若你赢，你获得牌堆中X个不同较小点数的牌各一张（X为拼点牌点数的差值且最多为3）；若你没赢，其视为对你使用一张【杀】，然后你可以继续与其拼点并重复上述流程。",
 
 		old_dc_shen_zhangliao: "旧新杀神张辽",
 		old_dc_shen_zhangliao_prefix: "旧|新杀|神",
@@ -31932,7 +31952,7 @@ const lmCharacter = {
 		old_mb_shen_lvbu: "旧手杀神吕布",
 		old_mb_shen_lvbu_prefix: "旧|手杀神",
 		old_mbwuqian: "无前",
-		old_mbwuqian_info: `①出牌阶段，你可以弃置2枚“暴怒”并选择一名其他角色，直到你下次使用伤害牌但未造成伤害，其防具牌失效且你获得${get.poptip("wushuang")}。②你使用【杀】的次数上限+X（X为你〖无前①〗选择的角色数）。③结束阶段，若你的手牌中没有伤害牌，你随机获得一张伤害牌。`,
+		old_mbwuqian_info: `①出牌阶段，你可以弃置2枚“暴怒”并选择一名其他角色，直到你下次使用伤害牌但未造成伤害，其防具牌失效且你获得${get.poptip("wushuang")}。②你使用【杀】的次数上限+X。③结束阶段你随机获得X张伤害牌（X为你〖无前①〗选择的角色数）。`,
 
 		//谋攻篇
 		old_sb_caopi: "牢谋曹丕",
