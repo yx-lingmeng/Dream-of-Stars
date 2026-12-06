@@ -493,7 +493,7 @@ const characters = {
 	},
 	old_star_zhugejin: {
 		sex: "male",
-		group: "shu",
+		group: "wu",
 		hp: 3,
 		skills: ["old_starzunjian", "old_starhongya"],
 		img: "image/character/star_zhugejin.jpg",
