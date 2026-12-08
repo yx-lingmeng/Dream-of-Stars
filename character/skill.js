@@ -13497,44 +13497,43 @@ const lmCharacter = {
 			enable: "phaseUse",
 			usable: 1,
 			filterTarget(card, player, target) {
-				return target != player && target.getEquip(1);
+				return target !== player && Boolean(target.getEquip(1));
 			},
 			selectTarget: [0, 1],
-			content() {
-				"step 0";
+			async content(event, trigger, player) {
+				const target = event.target;
 				if (!target) {
-					var card = get.cardPile2(function (card) {
-						return get.subtype(card) == "equip1";
-					});
-					if (card) player.gain(card, "gain2");
-					event.finish();
-				} else {
-					var card = target.getEquip(1);
+					const card = get.cardPile2(card => get.subtype(card) === "equip1");
 					if (card) {
-						event.card = card;
-						player.gain(card, target, "give");
-					} else event.finish();
+						await player.gain({ cards: [card], animate: "gain2" });
+					}
+					return;
 				}
-				("step 1");
-				if (player.getCards("h").includes(card) && get.type(card, null, player) == "equip" && player.hasUseTarget(card)) player.chooseUseTarget(card, true, "nopopup");
-				("step 2");
-				var hs = target.getCards("h", function (card) {
-					return target.canUse(get.autoViewAs({ name: "sha" }, [card]), player, false);
-				});
-				if (hs.length) {
-					if (hs.length == 1) event._result = { bool: true, cards: hs };
-					else
-						target
-							.chooseCard("h", true, "将一张牌当做【杀】对" + get.translation(player) + "使用", function (card) {
-								return _status.event.cards.includes(card);
-							})
-							.set("cards", hs)
-							.set("ai", function (card) {
-								return get.effect(_status.event.getParent().player, get.autoViewAs({ name: "sha" }, [card]), _status.event.player);
-							});
-				} else event.finish();
-				("step 3");
-				if (result.bool) target.useCard({ name: "sha" }, result.cards, player, false);
+				const card = target.getEquip(1);
+				if (!card) {
+					return;
+				}
+				await player.gain({ cards: [card], source: target, animate: "give" });
+				if (player.getCards("h").includes(card) && get.type(card, null, player) === "equip" && player.hasUseTarget(card)) {
+					await player.chooseUseTarget(card, true, "nopopup");
+				}
+				const hs = target.getCards("h", cardx => target.canUse(get.autoViewAs({ name: "sha" }, [cardx]), player, false));
+				if (!hs.length) {
+					return;
+				}
+				if (hs.length === 1) {
+					await target.useCard({ name: "sha" }, hs, player, false);
+					return;
+				}
+				const result = await target
+					.chooseCard("h", true, `将一张牌当做【杀】对${get.translation(player)}使用`, cardx => _status.event.cards.includes(cardx))
+					.set("cards", hs)
+					.set("ai", cardx => get.effect(_status.event.getParent().player, get.autoViewAs({ name: "sha" }, [cardx]), _status.event.player))
+					.forResult();
+				if (!result.bool) {
+					return;
+				}
+				await target.useCard({ name: "sha" }, result.cards, player, false);
 			},
 			ai: {
 				order: 9,
@@ -13547,12 +13546,14 @@ const lmCharacter = {
 					forced: true,
 					locked: false,
 					filter(event, player) {
-						if (event.card.name != "shan" || event.getParent(2).player != player) return false;
-						var num = get.number(event.card);
-						return !num || num <= player.getAttackRange() * 2;
+						if (event.card.name !== "shan" || event.getParent(2)?.player !== player) {
+							return false;
+						}
+						const num = get.number(event.card);
+						return typeof num !== "number" || num <= player.getAttackRange() * 2;
 					},
 					logTarget: "player",
-					content() {
+					async content(event, trigger, player) {
 						trigger.all_excluded = true;
 					},
 					sub: true,
@@ -13560,10 +13561,10 @@ const lmCharacter = {
 				shan: {
 					trigger: { player: "useCardToPlayered" },
 					filter(event, player) {
-						return event.target.isAlive() && event.card.name == "sha";
+						return event.target.isAlive() && event.card.name === "sha";
 					},
 					silent: true,
-					content() {
+					async content(event, trigger, player) {
 						trigger.target.addTempSkill("old_shanxie_banned");
 						trigger.target.storage.old_shanxie_banned = {
 							card: trigger.card,
@@ -13581,18 +13582,20 @@ const lmCharacter = {
 					},
 					trigger: { global: "useCardEnd" },
 					filter(event, player) {
-						return event.card == player.storage.old_shanxie_banned.card;
+						return event.card === player.storage.old_shanxie_banned.card;
 					},
 					silent: true,
-					content() {
+					async content(event, trigger, player) {
 						player.removeSkill("old_shanxie_banned");
 					},
 					ai: {
 						effect: {
 							player(card, player, target) {
-								if (get.name(card) == "shan") {
-									let num = get.number(card);
-									if (!num || num <= player.storage.old_shanxie_banned.num) return "zeroplayertarget";
+								if (get.name(card) === "shan") {
+									const num = get.number(card);
+									if (!num || num <= player.storage.old_shanxie_banned.num) {
+										return "zeroplayertarget";
+									}
 								}
 							},
 						},
@@ -17021,109 +17024,7 @@ const lmCharacter = {
 		},
 
 		//手杀SP曹操
-		old_mblingfa: {
-			audio: "mblingfa",
-			trigger: { global: "roundStart" },
-			filter(event, player) {
-				return game.roundNumber < 3 || player.hasSkill("old_mblingfa", null, false, false);
-			},
-			prompt2(event, player) {
-				switch (game.roundNumber) {
-					case 1:
-						return "本轮其他角色使用【杀】时，其需弃置一张牌，否则你对其造成1点伤害";
-					case 2:
-						return "本轮其他角色使用【桃】结算结束后，其需交给你一张牌，否则你对其造成1点伤害";
-					default: {
-						const skills = lib.skill["old_mblingfa"].derivation.filter(i => !player.hasSkill(i, null, false, false));
-						return `失去【${get.translation("old_mblingfa")}】${skills.length > 0 ? `并获得${skills.map(i => `【${get.translation(i)}】`).join("、")}` : ""}`;
-					}
-				}
-			},
-			async content(event, trigger, player) {
-				switch (game.roundNumber) {
-					case 1:
-						player.line(game.filterPlayer(current => current != player).sortBySeat());
-						player.addTempSkill(`${event.name}_sha`, "roundStart");
-						break;
-					case 2:
-						player.line(game.filterPlayer(current => current != player).sortBySeat());
-						player.addTempSkill(`${event.name}_tao`, "roundStart");
-						break;
-					default:
-						await player.changeSkills(lib.skill[event.name].derivation, [event.name]);
-						break;
-				}
-			},
-			derivation: ["new_rejianxiong"],
-			subSkill: {
-				sha: {
-					charlotte: true,
-					audio: "mblingfa",
-					trigger: { global: "useCard" },
-					filter(event, player) {
-						return player != event.player && event.card.name == "sha";
-					},
-					forced: true,
-					logTarget: "player",
-					content() {
-						"step 0";
-						game.delayx();
-						trigger.player
-							.chooseToDiscard("he", "令法：弃置一张牌，或受到来自" + get.translation(player) + "的1点伤害")
-							.set("goon", get.damageEffect(trigger.player, player, trigger.player) < 0)
-							.set("ai", function (card) {
-								if (!_status.event.goon) {
-									return 0;
-								}
-								return 8 - get.value(card);
-							});
-						("step 1");
-						if (!result.bool) {
-							trigger.player.damage();
-						}
-					},
-					mark: true,
-					marktext: '<span style="text-decoration: line-through;">杀</span>',
-					intro: {
-						content: "其他角色使用【杀】时，其需弃置一张牌，否则你对其造成1点伤害。",
-					},
-				},
-				tao: {
-					charlotte: true,
-					audio: "mblingfa",
-					trigger: { global: "useCardAfter" },
-					filter(event, player) {
-						return player != event.player && event.card.name == "tao";
-					},
-					forced: true,
-					logTarget: "player",
-					content() {
-						"step 0";
-						game.delayx();
-						trigger.player
-							.chooseCard("he", "令法：交给" + get.translation(player) + "一张牌，否则受到来自其的1点伤害")
-							.set("goon", get.damageEffect(trigger.player, player, trigger.player) < 0)
-							.set("ai", function (card) {
-								if (!_status.event.goon) {
-									return 0;
-								}
-								return 8 - get.value(card);
-							});
-						("step 1");
-						if (!result.bool) {
-							trigger.player.damage();
-						} else {
-							trigger.player.give(result.cards, player);
-						}
-					},
-					mark: true,
-					marktext: '<span style="text-decoration: line-through;">桃</span>',
-					intro: {
-						content: "其他角色使用【桃】结算结束后，其需交给你一张牌，否则你对其造成1点伤害。",
-					},
-				},
-			},
-		},
+
 
 		//吴珂
 		old_mbzhuguo: {
