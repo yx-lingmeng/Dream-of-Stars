@@ -17024,7 +17024,106 @@ const lmCharacter = {
 		},
 
 		//手杀SP曹操
-
+		old_mblingfa: {
+			audio: "mblingfa",
+			trigger: { global: "roundStart" },
+			filter(event, player) {
+				return game.roundNumber < 3 || player.hasSkill("old_mblingfa", null, false, false);
+			},
+			async cost(event, trigger, player) {
+				switch (game.roundNumber) {
+					case 1: {
+						event.result = await player.chooseBool(get.prompt(event.skill), "本轮其他角色使用【杀】时，其需弃置一张牌，否则你对其造成1点伤害").forResult();
+						break;
+					}
+					case 2: {
+						event.result = await player.chooseBool(get.prompt(event.skill), "本轮其他角色使用【桃】结算结束后，其需交给你一张牌，否则你对其造成1点伤害").forResult();
+						break;
+					}
+					default: {
+						event.result = { bool: true };
+					}
+				}
+			},
+			async content(event, trigger, player) {
+				switch (game.roundNumber) {
+					case 1:
+						player.line(game.filterPlayer(current => current !== player).sortBySeat());
+						player.addTempSkill(`${event.name}_sha`, "roundStart");
+						break;
+					case 2:
+						player.line(game.filterPlayer(current => current !== player).sortBySeat());
+						player.addTempSkill(`${event.name}_tao`, "roundStart");
+						break;
+					default:
+						await player.changeSkills(lib.skill[event.name].derivation, [event.name]);
+						break;
+				}
+			},
+			derivation: ["sbjianxiong"],
+			subSkill: {
+				sha: {
+					charlotte: true,
+					audio: "mblingfa",
+					trigger: { global: "useCard" },
+					filter(event, player) {
+						return player !== event.player && event.card.name === "sha";
+					},
+					forced: true,
+					logTarget: "player",
+					async content(event, trigger, player) {
+						await game.delayx();
+						const target = event.targets[0];
+						const result = await target
+							.chooseToDiscard("he", "令法：弃置一张牌，或受到来自" + get.translation(player) + "的1点伤害")
+							.set("goon", get.damageEffect(target, player, target) < 0)
+							.set("ai", function (card) {
+								if (!_status.event.goon) {
+									return 0;
+								}
+								return 8 - get.value(card);
+							})
+							.forResult();
+						if (!result?.bool) {
+							await target.damage();
+						}
+					},
+					mark: true,
+					marktext: '<span style="text-decoration: line-through;">杀</span>',
+					intro: { content: "其他角色使用【杀】时，其需弃置一张牌，否则你对其造成1点伤害。" },
+				},
+				tao: {
+					charlotte: true,
+					audio: "mblingfa",
+					trigger: { global: "useCardAfter" },
+					filter(event, player) {
+						return player !== event.player && event.card.name === "tao";
+					},
+					forced: true,
+					logTarget: "player",
+					async content(event, trigger, player) {
+						await game.delayx();
+						const target = event.targets[0];
+						const result = await target
+							.chooseToGive("he", player, "令法：交给" + get.translation(player) + "一张牌，否则受到来自其的1点伤害")
+							.set("goon", get.damageEffect(target, player, target) < 0)
+							.set("ai", function (card) {
+								if (!_status.event.goon) {
+									return 0;
+								}
+								return 8 - get.value(card);
+							})
+							.forResult();
+						if (!result?.bool) {
+							await target.damage();
+						}
+					},
+					mark: true,
+					marktext: '<span style="text-decoration: line-through;">桃</span>',
+					intro: { content: "其他角色使用【桃】结算结束后，其需交给你一张牌，否则你对其造成1点伤害。" },
+				},
+			},
+		},
 
 		//吴珂
 		old_mbzhuguo: {
@@ -31757,7 +31856,7 @@ const lmCharacter = {
 		old_mb_caocao: "旧手杀SP曹操",
 		old_mb_caocao_prefix: "旧|手杀SP",
 		old_mblingfa: "令法",
-		old_mblingfa_info: `①第一轮开始时，你可令本轮其他角色使用【杀】时，其需弃置一张牌，否则你对其造成1点伤害。<br>②第二轮游戏开始时，你可令本轮其他角色使用【桃】结算结束后，其需交给你一张牌，否则你对其造成1点伤害。<br>③非前两轮游戏开始时，你可以失去〖令法〗并获得${get.poptip("new_rejianxiong")}。`,
+		old_mblingfa_info: `①第一轮开始时，你可令本轮其他角色使用【杀】时，其需弃置一张牌，否则你对其造成1点伤害。<br>②第二轮游戏开始时，你可令本轮其他角色使用【桃】结算结束后，其需交给你一张牌，否则你对其造成1点伤害。<br>③非前两轮游戏开始时，你失去〖令法〗并获得${get.poptip("new_rejianxiong")}。`,
 
 		old_wuke: "旧吴珂",
 		old_wuke_prefix: "旧",
