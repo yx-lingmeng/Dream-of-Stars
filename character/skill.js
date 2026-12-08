@@ -31139,12 +31139,12 @@ const lmCharacter = {
 	//翻译
 	translate: {
 		onlyOL_old: "怀旧·OL专属",
-		sp_old: "怀旧·璀璨星河",
 		clan_old: "怀旧·门阀士族",
+		sp_old: "怀旧·璀璨星河",
 
 		refresh_old: "怀旧·界限突破",
 		huicui_old: "怀旧·群英荟萃",
-		newjiang_old: "怀旧·新一将成名",
+		sp2_old: "怀旧·系列专属",
 		xianding_old: "怀旧·限定专属",
 
 		shiji_old: "怀旧·始计篇",

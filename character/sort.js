@@ -4,7 +4,7 @@ const characterSorts = {
 	mode_extension_星之梦: {
 		//OL武将
 		//OL专属
-		onlyOL_old: ["old_dm_sunquan", "old_ol_sb_zhangrang", "old_ol_sb_yl_luzhi", "old_ol_sb_dengai", "oldx_ol_sb_dengai", "old_ol_sb_dongzhuo", "old_ol_madai", "old_ol_liubiao", "old_ol_wangyi", "old_ol_chengpu", "old_ol_yufan", "old_shen_caopi"],
+		onlyOL_old: ["old_ol_madai", "old_ol_liubiao", "old_ol_wangyi", "old_ol_chengpu", "old_ol_yufan", "old_ol_sb_zhangrang", "old_ol_sb_yl_luzhi", "old_ol_sb_dengai", "oldx_ol_sb_dengai", "old_ol_sb_dongzhuo", "old_dm_sunquan", "old_shen_caopi"],
 		//门阀士族
 		clan_old: ["old_clan_xuncai", "old_clan_xunyu", "old_clan_xunshi", "old_clan_xunshuang", "old_clan_hanrong", "old_clan_hanshao", "old_clan_wangmingshan", "old_clan_zhonghui", "old_clan_yangxiu"],
 		//璀璨星河
@@ -32,6 +32,7 @@ const characterSorts = {
 
 		//海外
 		tw_old: ["old_tw_huojun", "old_tw_guohuai", "oldx_quancong", "old_tw_baoxin", "old_tw_zhangmancheng", "old_tw_guanqiujian", "old_tw_niufudongxie", "old_xia_guanyu", "old_xia_zhaoe", "old_huan_zhugeliang", "old_huan_weiyan", "old_huan_zhugeguo", "old_huan_caoang", "old_tw_gexuan", "old_jsrg_huangfusong", "old_tw_huangfusong", "old_yinfuren", "old_tw_jiangji", "old_tw_zhangzhao", "old_tw_zhanghong", "old_tw_shen_lvmeng"],
+		
 		//联动卡
 		collab_old: ["old_strong_caochong", "old_jm_yuanshu"],
 		//怀旧
