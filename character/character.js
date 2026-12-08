@@ -1058,7 +1058,7 @@ const characters = {
 		sex: "male",
 		group: "wei",
 		hp: 4,
-		skills: ["oldx_jiebing", "old_hannan"],
+		skills: ["old_jiebing", "old_hannan"],
 		img: "image/character/yangfu.jpg",
 		dieAudios: ["yangfu"],
 	},

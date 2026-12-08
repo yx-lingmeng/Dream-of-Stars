@@ -18107,15 +18107,15 @@ const lmCharacter = {
 						filterCard: () => false,
 						selectCard: -1,
 						filterTarget: true,
-						content() {
-							"step 0";
+						async content(event, trigger, player) {
 							var type = lib.skill.old_jiaohua_backup.type;
 							var card = get.cardPile2(card => get.type2(card) == type);
-							if (card) target.gain(card, "gain2");
-							else game.log("但牌堆里已经没有", "#y" + get.translation(type) + "牌", "了！");
-							("step 1");
+							if (card) {
+								await event.target.gain(card, "gain2");
+							} else {
+								game.log("但牌堆里已经没有", "#y" + get.translation(type) + "牌", "了！");
+							}
 							player.markAuto("old_jiaohua", [lib.skill.old_jiaohua_backup.type]);
-							("step 2");
 							if (!["basic", "trick", "equip"].some(type => !player.getStorage("old_jiaohua").includes(type))) {
 								player.popup("教化");
 								player.unmarkAuto("old_jiaohua", player.getStorage("old_jiaohua"));
@@ -18139,40 +18139,56 @@ const lmCharacter = {
 		},
 
 		//杨阜
-		oldx_jiebing: {
+		old_jiebing: {
 			audio: "jiebing",
-			trigger: {
-				player: "damageEnd",
-			},
+			trigger: { player: ["damageEnd", "loseAfter"], global: ["loseAsyncAfter"] },
 			direct: true,
 			forced: true,
-			filter(event, player) {
-				return game.hasPlayer(current => {
-					return current != event.source && current != player && current.countGainableCards(player, "he");
-				});
-			},
-			content() {
-				"step 0";
-				player
-					.chooseTarget("借兵：选择一名其他角色", get.skillInfoTranslation("oldx_jiebing"), true, (card, player, target) => {
-						return player != target && target != _status.event.getTrigger().source && target.countGainableCards(player, "he");
-					})
-					.set("ai", target => get.effect(target, { name: "shunshou_copy2" }, player, player) /** (target.countCards("he")>1?1.5:1)*/);
-				("step 1");
-				if (result.bool) {
-					var target = result.targets[0];
-					player.logSkill("oldx_jiebing", target);
-					if (target.ai.shown > 0) player.addExpose(0.15);
-					var cards = target.getGainableCards(player, "he").randomGets(2);
-					event.cards = cards;
-					player.gain(target, cards, "give", "bySelf");
-					player.showCards(cards, "借兵");
-				} else event.finish();
-				("step 2");
-				for (var card of cards) {
-					if (get.type(card) == "equip" && player.hasUseTarget(card) && get.owner(card) == player) {
-						player.chooseUseTarget(card, true);
+			filter(event, player, name) {
+				if (name !== "damageEnd") {
+					if ((event.relatedEvent || event.getParent())?.name === "useCard") {
+						return false;
 					}
+					if (!event.getl(player)?.cards2?.length) {
+						return false;
+					}
+				}
+				const source = name === "damageEnd" ? event.source : null;
+				return game.hasPlayer(current => current !== player && current !== source && current.countCards("h") > 0);
+			},
+			async content(event, trigger, player) {
+				const result = await player
+					.chooseTarget("借兵：选择一名其他角色", get.skillInfoTranslation("old_jiebing", null, false), true, (card, player, target) => {
+						return player !== target && target !== _status.event.sourcex && target.countCards("h") > 0;
+					})
+					.set("sourcex", trigger.source)
+					.set("ai", target => get.effect(target, { name: "shunshou_copy2" }, player, player))
+					.forResult();
+				if (!result.bool) {
+					return;
+				}
+				const target = result.targets[0];
+				player.logSkill("old_jiebing", target);
+				if (target.ai.shown > 0) {
+					player.addExpose(0.15);
+				}
+				const cardResult = await player
+					.choosePlayerCard({
+						target,
+						position: "h",
+						visible: true,
+						forced: true,
+						ai: button => get.value(button.link, _status.event.target),
+					})
+					.forResult();
+				if (!cardResult.bool) {
+					return;
+				}
+				const card = cardResult.links[0];
+				await player.gain({ cards: [card], source: target, animate: "give" });
+				await player.showCards([card], "借兵");
+				if (get.owner(card) === player && player.hasUseTarget(card)) {
+					await player.chooseUseTarget(card);
 				}
 			},
 			ai: {
@@ -18181,14 +18197,19 @@ const lmCharacter = {
 				effect: {
 					target(card, player, target) {
 						if (get.tag(card, "damage")) {
-							if (player.hasSkillTag("jueqing", false, target)) return [1, -2];
-							if (player != target && !player.getFriends().length) return;
+							if (player.hasSkillTag("jueqing", false, target)) {
+								return [1, -2];
+							}
+							if (player !== target && !player.getFriends().length) {
+								return;
+							}
 							if (
 								game.hasPlayer(current => {
-									return current != player && get.attitude(player, current) > 0 && current.countGainableCards(target, "he") > 0;
+									return current !== player && get.attitude(player, current) > 0 && current.countGainableCards(target, "he") > 0;
 								})
-							)
+							) {
 								return [1, 1];
+							}
 						}
 					},
 				},
@@ -18197,22 +18218,27 @@ const lmCharacter = {
 		old_hannan: {
 			audio: "hannan",
 			enable: "phaseUse",
-			usable: 1,
+			usable: 2,
 			filter(event, player) {
 				return !player.hasSkillTag("noCompareSource");
 			},
 			filterTarget(card, player, target) {
-				return player.canCompare(target);
+				return target !== player && player.canCompare(target);
 			},
-			content() {
-				"step 0";
-				player.chooseToCompare(target);
-				("step 1");
+			async content(event, trigger, player) {
+				const target = event.target;
+				const result = await player.chooseToCompare(target).forResult();
 				if (!result.tie) {
 					var players = [player, target];
-					if (result.bool) players.reverse();
+					if (result.bool) {
+						players.reverse();
+					}
 					players[1].line(players[0], "thunder");
-					players[0].damage(players[1], 2);
+					await players[0].damage(players[1], 1);
+				}
+				const cards = [result.player, result.target].filter(card => card && get.tag(card, "damage") && ["o", "d"].includes(get.position(card, true)));
+				if (cards.length) {
+					await player.gain({ cards, animate: "gain2" });
 				}
 			},
 			ai: {
@@ -18225,8 +18251,12 @@ const lmCharacter = {
 						var ts = target.getCards("h").sort(function (a, b) {
 							return get.number(b) - get.number(a);
 						});
-						if (!hs.length || !ts.length) return 0;
-						if (get.number(hs[0]) > get.number(ts[0]) || get.number(hs[0]) - ts.length >= 9 + Math.min(2, player.hp / 2)) return get.sgnAttitude(player, target) * get.damageEffect(target, player, player);
+						if (!hs.length || !ts.length) {
+							return 0;
+						}
+						if (get.number(hs[0]) > get.number(ts[0]) || get.number(hs[0]) - ts.length >= 9 + Math.min(2, player.hp / 2)) {
+							return get.sgnAttitude(player, target) * get.damageEffect(target, player, player);
+						}
 						return 0;
 					},
 				},
@@ -31920,10 +31950,10 @@ const lmCharacter = {
 
 		old_yangfu: "旧杨阜",
 		old_yangfu_prefix: "旧",
-		oldx_jiebing: "借兵",
-		oldx_jiebing_info: "每当你受到伤害后，你可以选择一名不为伤害来源的其他角色，随机展示并获得其两张牌，若其中有装备牌，你使用之。",
+		old_jiebing: "借兵",
+		old_jiebing_info: "锁定技，你受到伤害后或你不因使用而失去牌后，须选择除伤害来源以外的一名其他角色，观看其手牌并获得其一张牌，展示之，然后你可以使用之。",
 		old_hannan: "扞难",
-		old_hannan_info: "出牌阶段限一次。你可以与一名角色拼点，赢的角色对没赢的角色造成2点伤害。",
+		old_hannan_info: "出牌阶段限两次，你可以与一名其他角色拼点，拼点赢的角色对拼点没赢的角色造成1点伤害，然后你获得拼点牌中的伤害牌。",
 
 		old_mb_chengui: "旧手杀陈珪",
 		old_mb_chengui_prefix: "旧|手杀",
