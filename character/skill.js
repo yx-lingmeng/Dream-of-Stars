@@ -27033,10 +27033,8 @@ const lmCharacter = {
 		//TW张曼成
 		old_twbudao: {
 			audio: "twbudao",
-			trigger: {
-				player: "phaseZhunbeiBegin",
-			},
-			derivation: ["twzhouhu", "twharvestinori", "twzuhuo"],
+			trigger: { player: "phaseZhunbeiBegin" },
+			derivation: ["twzhouhu", "twharvestinori", "twzuhuo", "twzhouzu", "twhuangjin", "twguimen", "twdidao"],
 			limited: true,
 			skillAnimation: true,
 			animationColor: "metal",
@@ -27050,77 +27048,80 @@ const lmCharacter = {
 				twhuangjin: target => Math.random() / 5,
 				twguimen: target => Math.sqrt(Math.min(3, target.countCards("he", { suit: "spade" }))) * 0.09,
 				twzhouzu: target => {
-					var rand = Math.random();
-					if (rand < 0.8) return 1 - Math.sqrt(0.8 - rand);
+					const rand = Math.random();
+					if (rand < 0.8) {
+						return 1 - Math.sqrt(0.8 - rand);
+					}
 					return 1;
 				},
 				twdidao: (target, player) => {
-					if (
-						[target, player].some(current =>
-							current.getSkills().some(skill => {
-								var info = get.info(skill);
-								if (!info || !info.ai || !info.ai.rejudge) return false;
-								return true;
-							})
-						)
-					) {
+					if ([target, player].some(current => current.getSkills().some(skill => Boolean(get.info(skill)?.ai?.rejudge)))) {
 						return 0.05;
 					}
 					return 0.85 + Math.random() / 5;
 				},
 			},
-			content() {
-				"step 0";
-				player.awakenSkill("old_twbudao");
-				player.loseMaxHp();
-				player.recover();
-				var skills = lib.skill.old_twbudao.derivation,
-					map = lib.skill.old_twbudao.skillValue;
-				skills = skills.randomGets(3);
-				var target = game.filterPlayer().sort((a, b) => get.attitude(player, b) - get.attitude(player, a))[0];
-				if (player.identity == "nei" || get.attitude(player, target) < 6) target = player;
-				player
-					.chooseControl(skills)
-					.set(
-						"choiceList",
-						skills.map(function (i) {
-							return "<div class='skill'>【" + get.translation(lib.translate[i + "_ab"] || get.translation(i).slice(0, 2)) + "】</div><div>" + get.skillInfoTranslation(i, player) + "</div>";
-						})
-					)
-					.set("displayIndex", false)
-					.set("prompt", "布道：选择获得一个技能")
-					.set("ai", () => {
-						return _status.event.choice;
+			async content(event, trigger, player) {
+				player.awakenSkill(event.name);
+				await player.loseMaxHp();
+				await player.recover();
+				const skills = lib.skill.old_twbudao.derivation.slice();
+				const map = lib.skill.old_twbudao.skillValue;
+				const bestTarget = game.filterPlayer().sort((a, b) => get.attitude(player, b) - get.attitude(player, a))[0];
+				const aiTarget = player.identity === "nei" || get.attitude(player, bestTarget) < 6 ? player : bestTarget;
+				const choiceList = skills.map(skill => `<div class="skill">【${get.translation(lib.translate[`${skill}_ab`] || get.translation(skill).slice(0, 2))}】</div><div>${get.skillInfoTranslation(skill, player, false)}</div>`);
+				const choice = [...skills].sort((a, b) => (map[b](aiTarget, player) || 0.5) - (map[a](aiTarget, player) || 0.5))[0];
+				const controlResult = await player
+					.chooseControl({
+						controls: skills,
+						choiceList,
+						prompt: "布道：选择获得一个技能",
+						ai: () => _status.event.choice,
+						choice,
 					})
-					.set("choice", skills.sort((a, b) => (map[b](target, player) || 0.5) - (map[a](target, player) || 0.5))[0]);
-				("step 1");
-				var skill = result.control;
-				player.addSkills(skill);
-				event.old_twbudao_skill = skill;
-				player.chooseTarget(lib.filter.notMe, "是否令一名其他角色也获得【" + get.translation(skill) + "】？").set("ai", function (target) {
-					var player = _status.event.player;
-					if (player.identity == "nei") return 0;
-					return get.attitude(player, target);
-				});
-				("step 2");
-				if (result.bool) {
-					var target = result.targets[0];
-					event.target = target;
-					player.line(target, "green");
-					target.addSkills(event.old_twbudao_skill);
-					var cards = target.getCards("he");
-					if (!cards.length) event.finish();
-					else if (cards.length == 1) event._result = { bool: true, cards: cards };
-					else target.chooseCard("he", true, "交给" + get.translation(player) + "一张牌作为学费");
-				} else event.finish();
-				("step 3");
-				if (result.bool) target.give(result.cards, player);
+					.set("displayIndex", false)
+					.forResult();
+				const skill = controlResult.control;
+				await player.addSkills(skill);
+				const targetResult = await player
+					.chooseTarget({
+						prompt: `是否令一名其他角色也获得【${get.translation(skill)}】？`,
+						filterTarget: lib.filter.notMe,
+						ai: target => {
+							const player = _status.event.player;
+							if (player.identity === "nei") {
+								return 0;
+							}
+							return get.attitude(player, target);
+						},
+					})
+					.forResult();
+				if (!targetResult.bool) {
+					return;
+				}
+				const target = targetResult.targets[0];
+				player.line(target, "green");
+				const addSkillEvent = target.addSkills(skill);
+				let cards = target.getCards("he");
+				await addSkillEvent;
+				if (!cards.length) {
+					return;
+				}
+				if (cards.length > 1) {
+					const cardResult = await target
+						.chooseCard({
+							position: "he",
+							forced: true,
+							prompt: `交给${get.translation(player)}一张牌作为学费`,
+						})
+						.forResult();
+					if (!cardResult.bool) {
+						return;
+					}
+					cards = cardResult.cards;
+				}
+				await target.give(cards, player);
 			},
-			mark: true,
-			intro: {
-				content: "limited",
-			},
-			init: (player, skill) => (player.storage[skill] = false),
 		},
 
 		//牛辅董翓
@@ -32233,7 +32234,7 @@ const lmCharacter = {
 		old_tw_zhangmancheng: "旧TW张曼成",
 		old_tw_zhangmancheng_prefix: "旧|TW",
 		old_twbudao: "布道",
-		old_twbudao_info: "限定技。准备阶段，你可减1点体力上限，回复1点体力并从【咒护】【丰祈】【阻祸】中选择一个技能获得。然后你可以令一名其他角色也获得此技能并交给你一张牌。",
+		old_twbudao_info: `限定技，准备阶段，你可减1点体力上限，回复1点体力并选择获得一个${get.poptip("twbudao")}技能池里的技能。然后你可以令一名其他角色也获得此技能并交给你一张牌。`,
 
 		old_tw_guanqiujian: "旧TW毌丘俭",
 		old_tw_guanqiujian_prefix: "旧|TW",
