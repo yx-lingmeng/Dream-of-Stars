@@ -14,7 +14,7 @@ const characterSorts = {
 		//界限突破
 		refresh_old: ["old_xin_zhonghui", "old_dc_xushu", "old_re_caorui", "old_re_zhangchunhua"],
 		//群英荟萃
-		huicui_old: ["old_dc_zhangmancheng", "old_dc_muludawang", "old_dc_weifeng", "old_chengui", "old_dc_zhugejun", "old_dc_xiahouxuan", "old_dc_sp_zhurong", "old_yue_miheng", "old_dc_liuli", "old_yuechen"],
+		huicui_old: ["old_yinfuren", "old_dc_zhangmancheng", "old_dc_muludawang", "old_dc_weifeng", "old_chengui", "old_dc_zhugejun", "old_dc_xiahouxuan", "old_dc_sp_zhurong", "old_yue_miheng", "old_dc_liuli", "old_yuechen"],
 		//系列专属
 		sp2_old: ["old_hansong", "old_star_dingfeng", "old_star_fazheng", "old_star_zhugejin"],
 		//限定专属
@@ -31,8 +31,8 @@ const characterSorts = {
 		bingshi_old: ["old_pot_chenqun", "old_pot_heqi", "old_pot_lusu", "old_pangxi", "old_mb_zhangyan", "old_pot_xinxianying", "old_guoyuan", "old_mb_chenzhi", "old_pot_weiyan", "old_pot_taishici", "old_pot_lougui", "old_pot_chendao", "old_pot_yuji"],
 
 		//海外
-		tw_old: ["old_tw_huojun", "old_tw_guohuai", "oldx_quancong", "old_tw_baoxin", "old_tw_zhangmancheng", "old_tw_guanqiujian", "old_tw_niufudongxie", "old_xia_guanyu", "old_xia_zhaoe", "old_huan_zhugeliang", "old_huan_weiyan", "old_huan_zhugeguo", "old_huan_caoang", "old_tw_gexuan", "old_jsrg_huangfusong", "old_tw_huangfusong", "old_yinfuren", "old_tw_jiangji", "old_tw_zhangzhao", "old_tw_zhanghong", "old_tw_shen_lvmeng"],
-		
+		tw_old: ["old_tw_huojun", "old_tw_guohuai", "oldx_quancong", "old_tw_baoxin", "old_tw_zhangmancheng", "old_tw_guanqiujian", "old_tw_niufudongxie", "old_xia_guanyu", "old_xia_zhaoe", "old_huan_zhugeliang", "old_huan_weiyan", "old_huan_zhugeguo", "old_huan_caoang", "old_tw_gexuan", "old_jsrg_huangfusong", "old_tw_huangfusong", "old_tw_jiangji", "old_tw_zhangzhao", "old_tw_zhanghong", "old_tw_shen_lvmeng"],
+
 		//联动卡
 		collab_old: ["old_strong_caochong", "old_jm_yuanshu"],
 		//怀旧

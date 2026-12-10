@@ -381,6 +381,15 @@ const characters = {
 	},
 
 	//群英荟萃
+	old_yinfuren: {
+		sex: "female",
+		group: "wei",
+		hp: 3,
+		skills: ["dcyingyu", "old_dcyongbi"],
+		img: "image/character/yinfuren.jpg",
+		dieAudios: ["yinfuren"],
+		names: "尹|null",
+	},
 	old_dc_zhangmancheng: {
 		sex: "male",
 		group: "qun",
@@ -1607,15 +1616,6 @@ const characters = {
 		img: "image/character/tw_huangfusong.jpg",
 		dieAudios: ["sp_huangfusong"],
 		names: "皇甫|嵩",
-	},
-	old_yinfuren: {
-		sex: "female",
-		group: "wei",
-		hp: 3,
-		skills: ["old_dcyingyu", "old_dcyongbi"],
-		img: "image/character/yinfuren.jpg",
-		dieAudios: ["yinfuren"],
-		names: "尹|null",
 	},
 	old_tw_jiangji: {
 		sex: "male",

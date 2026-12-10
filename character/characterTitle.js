@@ -54,6 +54,7 @@ const characterTitles = {
 	old_re_zhangchunhua: "冷血皇后",
 
 	//群英荟萃
+	old_yinfuren: "委身允翕",
 	old_dc_zhangmancheng: "蚁萃宛洛",
 	old_dc_muludawang: "八纳洞主",
 	old_dc_weifeng: "趁浪逐波",
@@ -216,7 +217,6 @@ const characterTitles = {
 	old_tw_gexuan: "冲应真人",
 	old_jsrg_huangfusong: "安危定倾",
 	old_tw_huangfusong: "铁血柔肠",
-	old_yinfuren: "委身允翕",
 	old_tw_jiangji: "盛魏昌杰",
 	old_tw_zhangzhao: "功勋克举",
 	old_tw_zhanghong: "为世令器",

@@ -6395,6 +6395,107 @@ const lmCharacter = {
 		},
 
 		//群英荟萃
+		//新杀尹夫人
+		old_dcyongbi: {
+			audio: "dcyongbi",
+			enable: "phaseUse",
+			filter(event, player) {
+				return player.countCards("h") > 0 && game.hasPlayer(current => lib.skill.old_dcyongbi.filterTarget(null, player, current));
+			},
+			filterTarget(card, player, target) {
+				return target != player && target.hasSex("male");
+			},
+			selectCard: -1,
+			filterCard: true,
+			position: "h",
+			limited: true,
+			skillAnimation: true,
+			animationColor: "fire",
+			discard: false,
+			lose: false,
+			async content(event, trigger, player) {
+				const cards = event.cards;
+				const target = event.target;
+				player.awakenSkill(event.name);
+				if (player.hasSkill("dcyingyu", null, null, false)) {
+					player.storage.dcyingyu = true;
+				}
+				await player.give(cards, target);
+				const list = [];
+				for (const card of cards) {
+					list.add(get.suit(card, player));
+					if (list.length >= 3) {
+						break;
+					}
+				}
+				if (list.length >= 2) {
+					player.addMark("old_dcyongbi_eff1", 2, false);
+					player.addSkill("old_dcyongbi_eff1");
+					target.addMark("old_dcyongbi_eff1", 2, false);
+					target.addSkill("old_dcyongbi_eff1");
+				}
+				if (list.length >= 3) {
+					player.addMark("old_dcyongbi_eff2", 2, false);
+					player.addSkill("old_dcyongbi_eff2");
+					target.addMark("old_dcyongbi_eff2", 2, false);
+					target.addSkill("old_dcyongbi_eff2");
+				}
+			},
+			ai: {
+				order(item, player) {
+					if (player.hasUnknown()) {
+						return 0;
+					}
+					let list = [];
+					for (let i of player.getCards("h")) {
+						list.add(get.suit(i, player));
+						if (list.length >= 3) {
+							return 10;
+						}
+					}
+					return 0;
+				},
+				result: {
+					player: 1.8,
+					target(player, target) {
+						let zhu = get.zhu(player);
+						if (zhu && get.attitude(player, zhu) > 0) {
+							if (target == zhu) {
+								return 4;
+							}
+						}
+						return 1.8;
+					},
+				},
+			},
+			subSkill: {
+				eff1: {
+					mod: {
+						maxHandcard: (player, num) => num + player.countMark("old_dcyongbi_eff1"),
+					},
+					charlotte: true,
+					onremove: true,
+					marktext: "拥",
+					intro: { content: "手牌上限+#" },
+				},
+				eff2: {
+					audio: "dcyongbi",
+					trigger: { player: "damageBegin4" },
+					forced: true,
+					filter(event, player) {
+						return event.num > 1;
+					},
+					async content(event, trigger, player) {
+						trigger.num -= player.countMark("old_dcyongbi_eff2");
+					},
+					charlotte: true,
+					onremove: true,
+					marktext: "嬖",
+					intro: { content: "受到大于1的伤害时，此伤害-#" },
+				},
+			},
+		},
+
 		//新杀张曼成
 		old_dclvecheng: {
 			audio: "dclvecheng",
@@ -28529,174 +28630,6 @@ const lmCharacter = {
 			},
 		},
 
-		//尹夫人
-		old_dcyingyu: {
-			audio: "dcyingyu",
-			trigger: { player: ["phaseZhunbeiBegin", "phaseJieshuBegin"] },
-			direct: true,
-			filter(event, player) {
-				if (event.name == "phaseJieshu" && !player.storage.old_dcyingyu) {
-					return false;
-				}
-				return (
-					game.countPlayer(function (current) {
-						return current.countCards("h") > 0;
-					}) > 1
-				);
-			},
-			content() {
-				"step 0";
-				player
-					.chooseTarget(2, get.prompt("old_dcyingyu"), "展示两名角色的各一张手牌。若这两张牌花色不同，则你可以令其中一名角色获得另一名角色的展示牌。", function (card, player, target) {
-						return target.countCards("h") > 0;
-					})
-					.set("ai", function (target) {
-						var player = _status.event.player;
-						if (!ui.selected.targets.length) {
-							return get.attitude(player, target);
-						}
-						return 1 - get.attitude(player, target);
-					});
-				("step 1");
-				if (result.bool) {
-					var targets = result.targets.sortBySeat();
-					event.targets = targets;
-					event.cards = [];
-					player.logSkill("old_dcyingyu", targets);
-					player.choosePlayerCard(targets[0], true, "h");
-				} else {
-					event.finish();
-				}
-				("step 2");
-				var card = result.cards[0];
-				player.line(targets[0]);
-				player.showCards(card, get.translation(player) + "对" + get.translation(targets[0]) + "发动了【媵予】");
-				event.cards.push(card);
-				player.choosePlayerCard(targets[1], true, "h");
-				("step 3");
-				var card = result.cards[0];
-				player.line(targets[1]);
-				player.showCards(card, get.translation(player) + "对" + get.translation(targets[1]) + "发动了【媵予】");
-				event.cards.push(card);
-				if (get.suit(cards[0], targets[0]) == get.suit(cards[1], targets[1])) {
-					event.finish();
-				}
-				("step 4");
-				var str1 = get.translation(targets[0]),
-					str2 = get.translation(targets[1]);
-				player
-					.chooseControl("cancel2")
-					.set("choiceList", ["令" + str1 + "获得" + str2 + "的" + get.translation(cards[1]), "令" + str2 + "获得" + str1 + "的" + get.translation(cards[0])])
-					.set("goon", get.attitude(player, targets[0]) > 0 ? 0 : 1)
-					.set("ai", () => _status.event.goon);
-				("step 5");
-				if (result.control != "cancel2") {
-					var i = result.index;
-					targets[1 - i].give(cards[1 - i], targets[i], "give");
-				}
-			},
-			onremove: true,
-		},
-		old_dcyongbi: {
-			audio: "dcyongbi",
-			enable: "phaseUse",
-			filter(event, player) {
-				return player.countCards("h") > 0 && game.hasPlayer(current => lib.skill.old_dcyongbi.filterTarget(null, player, current));
-			},
-			filterTarget(card, player, target) {
-				return target != player && target.hasSex("male");
-			},
-			selectCard: -1,
-			filterCard: true,
-			position: "h",
-			limited: true,
-			skillAnimation: true,
-			animationColor: "fire",
-			discard: false,
-			lose: false,
-			content() {
-				"step 0";
-				player.awakenSkill(event.name);
-				if (player.hasSkill("old_dcyingyu", null, null, false)) {
-					player.storage.old_dcyingyu = true;
-				}
-				player.give(cards, target);
-				("step 1");
-				var list = [];
-				for (var i of cards) {
-					list.add(get.suit(i, player));
-					if (list.length >= 3) {
-						break;
-					}
-				}
-				if (list.length >= 2) {
-					player.addMark("old_dcyongbi_eff1", 2, false);
-					player.addSkill("old_dcyongbi_eff1");
-					target.addMark("old_dcyongbi_eff1", 2, false);
-					target.addSkill("old_dcyongbi_eff1");
-				}
-				if (list.length >= 3) {
-					player.addMark("old_dcyongbi_eff2", 2, false);
-					player.addSkill("old_dcyongbi_eff2");
-					target.addMark("old_dcyongbi_eff2", 2, false);
-					target.addSkill("old_dcyongbi_eff2");
-				}
-			},
-			ai: {
-				order(item, player) {
-					if (player.hasUnknown()) {
-						return 0;
-					}
-					let list = [];
-					for (let i of player.getCards("h")) {
-						list.add(get.suit(i, player));
-						if (list.length >= 3) {
-							return 10;
-						}
-					}
-					return 0;
-				},
-				result: {
-					player: 1.8,
-					target(player, target) {
-						let zhu = get.zhu(player);
-						if (zhu && get.attitude(player, zhu) > 0) {
-							if (target == zhu) {
-								return 4;
-							}
-						}
-						return 1.8;
-					},
-				},
-			},
-			subSkill: {
-				eff1: {
-					mod: {
-						maxHandcard: (player, num) => num + player.countMark("old_dcyongbi_eff1"),
-					},
-					charlotte: true,
-					onremove: true,
-					marktext: "拥",
-					intro: { content: "手牌上限+#" },
-				},
-				eff2: {
-					audio: "dcyongbi",
-					trigger: { player: "damageBegin4" },
-					forced: true,
-					filter(event, player) {
-						return event.num > 1;
-					},
-					content() {
-						trigger.num -= player.countMark("old_dcyongbi_eff2");
-					},
-					charlotte: true,
-					onremove: true,
-					marktext: "嬖",
-					intro: { content: "受到大于1的伤害时，此伤害-#" },
-				},
-			},
-		},
-
 		//蒋济
 		old_twjilun: {
 			audio: "twjilun",
@@ -31388,6 +31321,11 @@ const lmCharacter = {
 		old_re_zhangchunhua_prefix: "旧|界",
 
 		//群英荟萃
+		old_yinfuren: "旧新杀尹夫人",
+		old_yinfuren_prefix: "旧|新杀",
+		old_dcyongbi: "拥嬖",
+		old_dcyongbi_info: `限定技。出牌阶段，你可以将所有手牌交给一名其他男性角色。你将${get.poptip("dcyingyu")}的发动时机改为“准备阶段和结束阶段开始时”。然后若这些牌中包含的花色数：大于1，则你与其本局游戏的手牌上限+2；大于2，则当你或其于本局游戏内受到大于1的伤害时，此伤害-2。`,
+
 		old_dc_zhangmancheng: "旧新杀张曼成",
 		old_dc_zhangmancheng_prefix: "旧|新杀",
 		old_dclvecheng: "掠城",
@@ -32302,13 +32240,6 @@ const lmCharacter = {
 		old_twshiji_info: "准备阶段或当你受到伤害后，你从牌堆或弃牌堆中获得两张颜色不同的牌，然后你可以弃置一张牌，与弃置牌颜色相同的牌于本回合内被展示后，你摸一张牌。你使用【火攻】造成伤害后，可以获得对方【火攻】展示的牌。",
 		old_twzhengjun: "整军",
 		old_twzhengjun_info: "当你不因使用或打出失去手牌后，你可以选择一项：1.从牌堆或弃牌堆中获得一张【火攻】；2.将手牌补至体力上限。当你一回合内因此技能获得的牌数不小于3时，此技能本回合失效。",
-
-		old_yinfuren: "旧尹夫人",
-		old_yinfuren_prefix: "旧",
-		old_dcyingyu: "媵予",
-		old_dcyingyu_info: "准备阶段开始时，你可以展示两名角色的各一张手牌。若这两张牌的花色不同，则你可以令一名角色获得另一名角色的展示牌。",
-		old_dcyongbi: "拥嬖",
-		old_dcyongbi_info: "限定技。出牌阶段，你可以将所有手牌交给一名其他男性角色。你将〖媵予〗的发动时机改为“准备阶段和结束阶段开始时”。然后若这些牌中包含的花色数：大于1，则你与其本局游戏的手牌上限+2；大于2，则当你或其于本局游戏内受到大于1的伤害时，此伤害-2。",
 
 		old_tw_jiangji: "旧TW蒋济",
 		old_tw_jiangji_prefix: "旧|TW",
