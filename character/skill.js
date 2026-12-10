@@ -22702,68 +22702,81 @@ const lmCharacter = {
 				player: "phaseDiscardEnd",
 			},
 			chargeSkill: 7,
+			init(player) {
+				player.addCharge(3, false);
+			},
 			filter(event, player) {
-				return player.countCharge();
+				return player.countCharge() > 0;
 			},
 			group: "old_sbzaiqi_backflow",
-			direct: true,
-			content() {
-				"step 0";
-				player.chooseTarget(get.prompt("old_sbzaiqi"), "选择任意名角色并消耗等量蓄力值，令这些角色选择一项：1.令你摸一张牌；2.弃置一张牌，然后你回复1点体力", [1, player.countMark("charge")]).set("ai", function (target) {
-					var player = _status.event.player;
-					var att = get.attitude(player, target);
-					return 3 - get.sgn(att) + Math.abs(att / 1000);
-				});
-				("step 1");
-				if (result.bool) {
-					var targets = result.targets;
-					targets.sortBySeat();
-					event.targets = targets;
-					player.logSkill("old_sbzaiqi", targets);
-					player.removeCharge(targets.length);
-				} else event.finish();
-				("step 2");
-				var target = targets.shift();
-				event.target = target;
-				if (!target.countCards("he")) event._result = { bool: false };
-				else
-					target
-						.chooseToDiscard(get.translation(player) + "对你发动了【再起】", "是否弃置一张牌令其回复1点体力？或者点击“取消”，令该角色摸一张牌。", "he")
-						.set("ai", card => {
-							var eff = _status.event.eff,
-								att = _status.event.att;
-							if ((eff > 0 && att > 0) || (eff <= 0 && att < 0)) return 5.5 - get.value(card);
-							return 0;
-						})
-						.set("eff", get.recoverEffect(player, player, target))
-						.set("att", get.attitude(target, player));
-				("step 3");
-				target.line(player);
-				if (result.bool) {
-					player.recover();
-				} else {
-					player.draw();
+			async cost(event, trigger, player) {
+				event.result = await player
+					.chooseTarget({
+						prompt: get.prompt("old_sbzaiqi"),
+						prompt2: "选择任意名角色并消耗等量蓄力值，令这些角色选择一项：1.令你摸一张牌；2.弃置一张牌，然后你回复1点体力",
+						selectTarget: [1, player.countMark("charge")],
+						ai: target => {
+							const player = _status.event.player;
+							const att = get.attitude(player, target);
+							return 3 - get.sgn(att) + Math.abs(att / 1000);
+						},
+					})
+					.forResult();
+			},
+			async content(event, trigger, player) {
+				const targets = event.targets.sortBySeat();
+				player.removeCharge(targets.length);
+				for (const target of targets) {
+					let discarded = false;
+					if (target.hasCards("he")) {
+						const result = await target
+							.chooseToDiscard({
+								prompt: `${get.translation(player)}对你发动了【再起】`,
+								prompt2: "是否弃置一张牌令其回复1点体力？或者点击“取消”，令该角色摸一张牌。",
+								position: "he",
+								ai: card => {
+									const eff = _status.event.eff;
+									const att = _status.event.att;
+									if ((eff > 0 && att > 0) || (eff <= 0 && att < 0)) {
+										return 5.5 - get.value(card);
+									}
+									return 0;
+								},
+							})
+							.set("eff", get.recoverEffect(player, player, target))
+							.set("att", get.attitude(player, target))
+							.forResult();
+						discarded = result.bool;
+					}
+					target.line(player);
+					if (discarded) {
+						await player.recover({ source: target });
+					} else {
+						await player.draw();
+					}
+					await game.delayex();
 				}
-				game.delayex();
-				if (targets.length) event.goto(2);
 			},
 			subSkill: {
 				backflow: {
 					audio: "sbzaiqi",
 					trigger: {
-						player: "enterGame",
 						source: "damageSource",
-						global: "phaseBefore",
 					},
 					usable: 1,
 					filter(event, player) {
-						if (event.name == "damage") return true;
-						return event.name != "phase" || game.phaseNumber == 0;
+						if (!player.countCharge(true)) {
+							return false;
+						}
+						if (event.name === "damage") {
+							return true;
+						}
+						return event.name !== "phase" || game.phaseNumber === 0;
 					},
 					forced: true,
 					locked: false,
-					content() {
-						player.addCharge(trigger.name == "damage" ? 1 : 3);
+					async content(event, trigger, player) {
+						player.addCharge(trigger.name === "damage" ? 1 : 3);
 					},
 				},
 			},
@@ -22774,23 +22787,16 @@ const lmCharacter = {
 			audio: "sblieren",
 			trigger: { player: "useCardToPlayered" },
 			filter(event, player) {
-				return event.targets.length == 1 && event.card.name == "sha" && player.canCompare(event.target, true);
+				return event.targets.length === 1 && event.card.name === "sha" && player.canCompare(event.target, true);
 			},
 			check(event, player) {
 				return get.attitude(player, event.target) <= 0 || game.hasPlayer(current => get.damageEffect(current, player, player) > 0);
 			},
 			logTarget: "target",
-			content() {
-				"step 0";
-				player.draw();
-				("step 1");
-				if (player.canCompare(trigger.target)) {
-					player.chooseToCompare(trigger.target);
-				} else {
-					event.finish();
-				}
-				("step 2");
-				if (result.bool) {
+			async content(event, trigger, player) {
+				await player.draw();
+				const result = await player.chooseToCompare(trigger.target).forResult();
+				if (result?.bool) {
 					player.addTempSkill("old_sblieren_damage");
 					if (!trigger.card.storage) {
 						trigger.card.storage = {};
@@ -22804,32 +22810,30 @@ const lmCharacter = {
 					trigger: { global: "useCardAfter" },
 					filter(event, player) {
 						return (
-							event.card.name == "sha" &&
+							event.card.name === "sha" &&
 							event.card.storage &&
 							event.card.storage.old_sblieren &&
-							event.card.storage.old_sblieren[0] == player &&
+							event.card.storage.old_sblieren[0] === player &&
 							game.hasPlayer(current => {
 								return !event.card.storage.old_sblieren.includes(current);
 							})
 						);
 					},
-					direct: true,
 					charlotte: true,
-					content() {
-						"step 0";
-						var target = trigger.card.storage.old_sblieren[1];
-						player
-							.chooseTarget("烈刃：是否对除" + get.translation(target) + "外的一名其他角色造成1点伤害？", (card, player, target) => {
-								return target != _status.event.targeted && target != player;
+					async cost(event, trigger, player) {
+						const target = trigger.card.storage.old_sblieren[1];
+						event.result = await player
+							.chooseTarget({
+								prompt: `烈刃：是否对除${get.translation(target)}外的一名其他角色造成1点伤害？`,
+								filterTarget: (card, player, target) => target !== _status.event.targeted && target !== player,
 							})
 							.set("targeted", target)
-							.set("ai", targetx => get.damageEffect(targetx, _status.event.player, _status.event.player));
-						("step 1");
-						if (result.bool) {
-							var target = result.targets[0];
-							player.logSkill("old_sblieren_damage", target);
-							target.damage();
-						}
+							.set("ai", targetx => get.damageEffect(targetx, _status.event.player, _status.event.player))
+							.forResult();
+					},
+					async content(event, trigger, player) {
+						const target = event.targets[0];
+						await target.damage();
 					},
 				},
 			},
@@ -22842,11 +22846,10 @@ const lmCharacter = {
 			forced: true,
 			direct: true,
 			filter(event, player) {
-				return !player.hasHistory("useCard", evt => evt.card.name == "nanman") && (!_status.old_sbjuxiang_nanman || _status.old_sbjuxiang_nanman.length);
+				return !player.hasHistory("useCard", evt => evt.card.name === "nanman") && (!_status.old_sbjuxiang_nanman || _status.old_sbjuxiang_nanman.length);
 			},
 			group: ["old_sbjuxiang_cancel", "old_sbjuxiang_gain"],
-			content() {
-				"step 0";
+			async content(event, trigger, player) {
 				if (!_status.old_sbjuxiang_nanman) {
 					_status.old_sbjuxiang_nanman = [
 						{ name: "nanman", number: 7, suit: "spade" },
@@ -22858,29 +22861,44 @@ const lmCharacter = {
 						{ name: "nanman", number: 11, suit: "club" },
 						{ name: "nanman", number: 13, suit: "club" },
 					];
-					game.broadcastAll(function () {
-						if (!lib.inpile.includes("nanman")) lib.inpile.add("nanman");
+					game.broadcastAll(() => {
+						if (!lib.inpile.includes("nanman")) {
+							lib.inpile.add("nanman");
+						}
 					});
 				}
-				player.chooseTarget("请选择【巨象】的目标", "将游戏外的随机一张【南蛮入侵】交给一名角色（剩余" + get.cnNumber(_status.old_sbjuxiang_nanman.length) + "张）", true).set("ai", target => {
-					var player = _status.event.player;
-					return Math.max(0, target.getUseValue({ name: "nanman" })) * get.attitude(player, target) * (target == player ? 0.5 : 1);
-				});
-				("step 1");
-				if (result.bool) {
-					var target = result.targets[0];
-					player.logSkill("old_sbjuxiang", target);
-					if (!_status.old_sbjuxiang_nanman.length) return;
-					var info = _status.old_sbjuxiang_nanman.randomRemove();
-					var card = game.createCard2(info);
-					target.gain(card, "gain2").giver = player;
+				const result = await player
+					.chooseTarget({
+						prompt: "请选择【巨象】的目标",
+						prompt2: `将游戏外的随机一张【南蛮入侵】交给一名角色（剩余${get.cnNumber(_status.old_sbjuxiang_nanman.length)}张）`,
+						forced: true,
+						ai: target => {
+							const player = _status.event.player;
+							return Math.max(0, target.getUseValue({ name: "nanman" })) * get.attitude(player, target) * (target === player ? 0.5 : 1);
+						},
+					})
+					.forResult();
+				if (!result.bool) {
+					return;
 				}
+				const target = result.targets[0];
+				player.logSkill("old_sbjuxiang", target);
+				if (!_status.old_sbjuxiang_nanman.length) {
+					return;
+				}
+				const info = _status.old_sbjuxiang_nanman.randomRemove();
+				const card = game.createCard2(info);
+				const gainEvent = target.gain({ cards: [card], animate: "gain2" });
+				gainEvent.giver = player;
+				await gainEvent;
 			},
 			ai: {
 				expose: 0.05,
 				effect: {
 					target(card) {
-						if (card.name == "nanman") return [0, 1, 0, 0];
+						if (card.name === "nanman") {
+							return [0, 1, 0, 0];
+						}
 					},
 				},
 			},
@@ -22891,9 +22909,9 @@ const lmCharacter = {
 					forced: true,
 					priority: 15,
 					filter(event, player) {
-						return event.card.name == "nanman";
+						return event.card.name === "nanman";
 					},
-					content() {
+					async content(event, trigger, player) {
 						trigger.cancel();
 					},
 				},
@@ -22902,10 +22920,10 @@ const lmCharacter = {
 					trigger: { global: "useCardAfter" },
 					forced: true,
 					filter(event, player) {
-						return event.card.name == "nanman" && event.player != player && event.cards.filterInD().length;
+						return event.card.name === "nanman" && event.player !== player && event.cards.filterInD().length > 0;
 					},
-					content() {
-						player.gain(trigger.cards.filterInD(), "gain2");
+					async content(event, trigger, player) {
+						await player.gain({ cards: trigger.cards.filterInD(), animate: "gain2" });
 					},
 				},
 			},
