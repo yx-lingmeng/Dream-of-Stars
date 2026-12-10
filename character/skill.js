@@ -30332,7 +30332,6 @@ const lmCharacter = {
 		},
 
 		//微信神诸葛亮
-		//微信神诸葛亮
 		wechatqixing: {
 			audio: "qixing",
 			trigger: { player: "dying" },
