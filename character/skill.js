@@ -28636,54 +28636,53 @@ const lmCharacter = {
 			trigger: { player: "damageEnd" },
 			async cost(event, trigger, player) {
 				const num = Math.max(1, player.getStorage("twjichou").length);
-				const list = player
-					.getStorage("twjichou")
-					.filter(name => !player.getStorage(event.skill).includes(name))
-					.map(name => ["锦囊", "", name]);
-				if (list.length) {
-					const result = await player
-						.chooseButton([`###${get.prompt(event.skill)}###摸${get.cnNumber(num)}张牌或者视为使用一张牌`, [[[num, `摸${get.cnNumber(num)}张牌`]], "tdnodes"], [list, "vcard"]])
-						.set("filterButton", button => {
-							const { player, numx } = get.event();
-							const { link } = button;
-							if (!Array.isArray(link)) {
-								return true;
-							}
-							return player.hasUseTarget({ name: link[2] });
-						})
-						.set("ai", button => {
-							const { player, numx } = get.event();
-							const { link } = button;
-							const val = numx > 3 ? Math.min(1.5, 1 + (numx - 3) * 0.1) : 1;
-							if (Array.isArray(link)) {
-								if (player.getUseValue({ name: link[2] }) > 4 * val) {
-									return 1;
-								}
-							}
-							if (typeof link == "number") {
+				const list = get
+					.inpileVCardList(info => {
+						return info[0] == "basic" && !player.getStorage(event.skill).includes(info[2]);
+					})
+					.addArray(
+						player
+							.getStorage("twjichou")
+							.filter(name => !player.getStorage(event.skill).includes(name))
+							.map(name => ["锦囊", "", name])
+					);
+				const result = await player
+					.chooseButton([`###${get.prompt(event.skill)}###摸${get.cnNumber(num)}张牌或者视为使用一张牌`, [[[num, `摸${get.cnNumber(num)}张牌`]], "tdnodes"], [list, "vcard"]])
+					.set("filterButton", button => {
+						const { player } = get.event();
+						const { link } = button;
+						if (!Array.isArray(link)) {
+							return true;
+						}
+						return player.hasUseTarget({ name: link[2], nature: link[3] });
+					})
+					.set("ai", button => {
+						const { player, numx } = get.event();
+						const { link } = button;
+						const val = numx > 2 ? Math.min(1.5, 1 + (numx - 2) * 0.1) : 1;
+						if (Array.isArray(link)) {
+							if (player.getUseValue({ name: link[2], nature: link[3] }) > 4 * val) {
 								return 1;
 							}
-							return 0;
-						})
-						.set("numx", num)
-						.forResult();
-					event.result = {
-						bool: result?.bool,
-						cost_data: result?.links,
-					};
-				} else {
-					event.result = await player.chooseBool(get.prompt(event.skill), `摸${get.cnNumber(num)}张牌`).forResult();
-					if (event.result?.bool) {
-						event.result.cost_data = [num];
-					}
-				}
+						}
+						if (typeof link == "number") {
+							return 1;
+						}
+						return 0;
+					})
+					.set("numx", num)
+					.forResult();
+				event.result = {
+					bool: result?.bool,
+					cost_data: result?.links,
+				};
 			},
 			async content(event, trigger, player) {
 				const { cost_data: links } = event;
 				if (typeof links[0] == "number") {
 					await player.draw(links[0]);
 				} else {
-					const card = get.autoViewAs({ name: links[0][2], isCard: true });
+					const card = get.autoViewAs({ name: links[0][2], nature: links[0][3], isCard: true });
 					player.markAuto(event.name, [card.name]);
 					await player.chooseUseTarget(card, true);
 				}
@@ -28691,11 +28690,7 @@ const lmCharacter = {
 			marktext: "论",
 			intro: { content: "已记录牌名：$" },
 			onremove: true,
-			ai: {
-				maixie: true,
-				maixie_defend: true,
-				threaten: 0.7,
-			},
+			ai: { combo: "twjichou" },
 		},
 
 		//tw神吕蒙
@@ -32244,7 +32239,7 @@ const lmCharacter = {
 		old_tw_jiangji: "旧TW蒋济",
 		old_tw_jiangji_prefix: "旧|TW",
 		old_twjilun: "机论",
-		old_twjilun_info: "当你受到伤害后，你可以摸X张牌（X为【急筹①】已记录牌名的数量且X至少为1），或视为使用一张〖急筹①〗记录过且未被〖机论〗记录过的普通锦囊牌并记录此牌。",
+		old_twjilun_info: `当你受到伤害后，你可以摸X张牌，或视为使用一张未被此技能记录过的基本牌或〖急筹①〗记录过且未被此技能记录过的普通锦囊牌并记录此牌（X为【急筹①】已记录牌名的数量且X至少为1）。`,
 
 		old_tw_zhangzhao: "旧张昭",
 		old_tw_zhangzhao_prefix: "旧",
