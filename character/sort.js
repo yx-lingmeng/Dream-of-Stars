@@ -38,7 +38,7 @@ const characterSorts = {
 		//怀旧
 		huaijiu_old: ["old_new_simayi"],
 		//新一将成名
-		newjiang_old: ["old_yj_zhoubuyi", "old_v_sunce", "old_wufu", "old_lukai", "old_yj_majun", "old_xunyuxunyou", "old_v_sunquan"],
+		newjiang_old: ["old_v_sunce", "old_wufu", "old_lukai", "old_yj_majun", "old_xunyuxunyou", "old_v_sunquan"],
 		//线下
 		offline_old: ["diy_zhujun", "diy_liaohua", "diy_zhangfei"],
 		//十常侍

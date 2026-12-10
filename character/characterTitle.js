@@ -230,7 +230,6 @@ const characterTitles = {
 	old_new_simayi: "权控三势",
 
 	//新一将成名
-	old_yj_zhoubuyi: "稚雀清声",
 	old_v_sunce: "勇冠三江势",
 	old_wufu: "忠虹贯日",
 	old_lukai: "节概梗梗",

@@ -119,7 +119,6 @@ const characterReplaces = {
 	zhaoyun: ["old_sb_zhaoyun"],
 	zhenji: ["old_mb_sp_zhenji"],
 	zhonghui: ["old_clan_zhonghui", "old_xin_zhonghui"],
-	zhoubuyi: ["old_yj_zhoubuyi"],
 	zhugeguo: ["old_huan_zhugeguo"],
 	zhugejin: ["old_zhugejin", "old_star_zhugejin", "old_sb_zhugejin"],
 	tw_zhugejun: ["old_dc_zhugejun"],

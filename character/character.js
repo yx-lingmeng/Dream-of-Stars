@@ -1684,14 +1684,6 @@ const characters = {
 	},
 
 	//新一将成名
-	old_yj_zhoubuyi: {
-		sex: "male",
-		group: "wei",
-		hp: 3,
-		skills: ["old_mbhuiyao", "old_mbquesong"],
-		img: "image/character/yj_zhoubuyi.jpg",
-		dieAudios: ["yj_zhoubuyi"],
-	},
 	old_v_sunce: {
 		sex: "male",
 		group: "wu",
