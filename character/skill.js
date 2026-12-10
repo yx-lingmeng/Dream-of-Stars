@@ -27128,36 +27128,37 @@ const lmCharacter = {
 		old_twjuntun: {
 			audio: "twjuntun",
 			trigger: {
-				global: ["phaseBefore", "dyingAfter"],
+				global: ["phaseBefore", "dieAfter"],
 				player: "enterGame",
 			},
 			init(player) {
 				lib.skill.baonvezhi.change(player, 0);
 			},
-			direct: true,
 			derivation: ["old_twxiongjun", "baonvezhi_faq"],
 			group: "old_twjuntun_extra",
 			filter(event, player) {
 				return (
-					(event.name != "phase" || game.phaseNumber == 0) &&
+					(event.name !== "phase" || game.phaseNumber === 0) &&
 					game.hasPlayer(current => {
 						return !current.hasSkill("old_twxiongjun");
 					})
 				);
 			},
-			content() {
-				"step 0";
-				player
-					.chooseTarget(get.prompt("old_twjuntun"), "令一名角色获得【凶军】", (card, player, target) => {
-						return !target.hasSkill("old_twxiongjun");
+			async cost(event, trigger, player) {
+				event.result = await player
+					.chooseTarget({
+						prompt: get.prompt(event.skill),
+						prompt2: "令一名角色获得〖凶军〗",
+						filterTarget: (_card, _player, target) => !target.hasSkill("old_twxiongjun"),
+						ai: target => get.attitude(get.player(), target) - 2,
 					})
-					.set("ai", target => get.attitude(player, target) - 2);
-				("step 1");
-				if (result.bool) {
-					var target = result.targets[0];
-					player.logSkill("old_twjuntun", target);
-					target.addSkills("old_twxiongjun");
-					if (target != player) player.addExpose(0.25);
+					.forResult();
+			},
+			async content(event, trigger, player) {
+				const target = event.targets[0];
+				await target.addSkills("old_twxiongjun");
+				if (target !== player) {
+					player.addExpose(0.25);
 				}
 			},
 			subSkill: {
@@ -27167,10 +27168,10 @@ const lmCharacter = {
 					forced: true,
 					locked: false,
 					filter(event, player) {
-						return event.source && event.source.hasSkill("old_twxiongjun") && event.source != player;
+						return event.source && event.source.hasSkill("old_twxiongjun") && event.source !== player;
 					},
 					logTarget: "source",
-					content() {
+					async content(event, trigger, player) {
 						lib.skill.baonvezhi.change(player, trigger.num);
 					},
 				},
@@ -27183,10 +27184,10 @@ const lmCharacter = {
 			},
 			trigger: { source: "damageSource" },
 			forced: true,
-			content() {
-				var targets = game.filterPlayer(current => current.hasSkill("old_twxiongjun")).sortBySeat();
+			async content(event, trigger, player) {
+				const targets = game.filterPlayer(current => current.hasSkill("old_twxiongjun")).sortBySeat();
 				player.line(targets, "green");
-				game.asyncDraw(targets);
+				await game.asyncDraw(targets);
 			},
 		},
 		old_twxiongxi: {
@@ -27204,15 +27205,16 @@ const lmCharacter = {
 			},
 			position: "he",
 			filterTarget(card, player, target) {
-				return target != player && !player.getStorage("old_twxiongxi_mark").includes(target);
+				return target !== player && !player.getStorage("old_twxiongxi_used").includes(target);
 			},
-			content() {
-				if (!player.hasSkill("old_twxiongxi_mark")) player.addTempSkill("old_twxiongxi_mark");
-				player.markAuto("old_twxiongxi_mark", [target]);
-				target.damage();
+			async content(event, trigger, player) {
+				const { target } = event;
+				player.addTempSkill("old_twxiongxi_used", "phaseUseAfter");
+				player.markAuto("old_twxiongxi_used", [target]);
+				await target.damage();
 			},
 			subSkill: {
-				mark: {
+				used: {
 					charlotte: true,
 					onremove: true,
 				},
@@ -27224,10 +27226,13 @@ const lmCharacter = {
 				result: {
 					player(player, target) {
 						let num = -ui.selected.cards.length;
-						if (player.hasSkill("twxiongjun") && !player.storage.counttrigger?.twxiongjun)
+						if (player.hasSkill("old_twxiongjun")) {
 							num += game.countPlayer(current => {
-								if (current.hasSkill("twxiongjun")) return get.sgnAttitude(player, current);
+								if (current.hasSkill("old_twxiongjun")) {
+									return get.sgnAttitude(player, current);
+								}
 							});
+						}
 						return num * get.effect(player, { name: "draw" }, player, player);
 					},
 					target(player, target) {
@@ -27243,25 +27248,14 @@ const lmCharacter = {
 			trigger: { global: "phaseBefore", player: "enterGame" },
 			forced: true,
 			locked: false,
-			direct: true,
 			onremove: true,
 			intro: {
 				content: "players",
 			},
 			filter(event, player) {
-				return game.hasPlayer(current => current != player) && (event.name != "phase" || game.phaseNumber == 0);
+				return game.hasPlayer(current => current !== player) && (event.name !== "phase" || game.phaseNumber === 0);
 			},
 			group: ["old_twyanshi_hurt", "old_twyanshi_damage"],
-			content() {
-				"step 0";
-				player.chooseTarget("言誓：选择一名其他角色", lib.filter.notMe, true).set("ai", target => get.attitude(_status.event.player, target));
-				("step 1");
-				if (result.bool) {
-					var target = result.targets[0];
-					player.logSkill("old_twyanshi", target);
-					player.markAuto("old_twyanshi", [target]);
-				}
-			},
 			mod: {
 				targetInRange(card, player, target) {
 					if (target.hasMark("old_twyanshi_mark")) {
@@ -27269,41 +27263,52 @@ const lmCharacter = {
 					}
 				},
 			},
+			async cost(event, trigger, player) {
+				event.result = await player
+					.chooseTarget("言誓：选择一名其他角色", lib.filter.notMe, true)
+					.set("ai", target => get.attitude(get.player(), target))
+					.forResult();
+			},
+			async content(event, trigger, player) {
+				const target = event.targets[0];
+				player.logSkill("old_twyanshi", target);
+				player.markAuto("old_twyanshi", [target]);
+			},
 			subSkill: {
 				hurt: {
 					audio: "twyanshi",
-					trigger: {
-						global: "damageEnd",
-					},
+					trigger: { global: "damageEnd" },
 					forced: true,
 					locked: false,
 					filter(event, player) {
 						if (!event.source || !event.source.isIn()) {
 							return false;
 						}
-						return (player == event.player && !player.getStorage("old_twyanshi").includes(event.source)) || (player != event.source && player.getStorage("old_twyanshi").includes(event.player));
+						const yanshi = player.getStorage("old_twyanshi");
+						if (event.source === player || yanshi.includes(event.source)) {
+							return false;
+						}
+						return event.player === player || yanshi.includes(event.player);
 					},
-					content() {
+					async content(event, trigger, player) {
+						await player.draw();
 						trigger.source.addMark("old_twyanshi_mark", 1);
 					},
 				},
 				damage: {
 					audio: "twyanshi",
-					trigger: {
-						source: ["damageBegin1", "damageSource"],
-					},
+					trigger: { source: ["damageBegin3", "damageSource"] },
 					forced: true,
 					locked: false,
 					filter(event, player) {
 						return event.player.hasMark("old_twyanshi_mark");
 					},
-					content() {
-						"step 0";
-						if (event.triggername == "damageBegin1") {
+					async content(event, trigger, player) {
+						if (event.triggername === "damageBegin3") {
 							trigger.num++;
 						} else {
-							player.draw(trigger.num);
-							trigger.player.removeMark("old_twyanshi_mark", trigger.player.countMark("old_twyanshi_mark"));
+							await player.draw(trigger.num);
+							trigger.player.removeMark("old_twyanshi_mark", 1);
 						}
 					},
 				},
@@ -27322,40 +27327,28 @@ const lmCharacter = {
 			trigger: { global: "die" },
 			forced: true,
 			forceDie: true,
-			filter(event, player) {
-				if (!event.source || !event.source.isIn()) {
-					return false;
-				}
-				if (event.player == player) {
-					return player.getStorage("old_twyanshi").some(i => i.isIn() && i.hp > 0);
-				}
-				if (player.getStorage("old_twyanshi").includes(event.player)) {
-					return player.isIn() && player.hp > 0;
-				}
-				return false;
-			},
-			logTarget: "source",
 			line: false,
 			skillAnimation: true,
 			animationColor: "water",
 			global: "old_twrenchou_ai",
-			content() {
-				"step 0";
-				var avengers = [];
-				if (trigger.player == player) {
-					avengers = player.getStorage("old_twyanshi").filter(i => i.isIn() && i.hp > 0);
+			filter(event, player) {
+				if (!event.source || !event.source.isIn()) {
+					return false;
 				}
-				if (player.getStorage("old_twyanshi").includes(trigger.player)) {
-					avengers = [player];
+				if (event.player === player) {
+					return player.getStorage("old_twyanshi").some(i => i.isIn() && i.hp > 0);
 				}
-				event.avengers = avengers;
-				("step 1");
-				var avenger = event.avengers.shift();
-				avenger.line(trigger.source, "fire");
-				trigger.source.damage(avenger, avenger.hp);
-				("step 2");
-				if (event.avengers.length && trigger.source.isIn()) {
-					event.goto(1);
+				return player.getStorage("old_twyanshi").includes(event.player) && player.isIn() && player.hp > 0;
+			},
+			logTarget: "source",
+			async content(event, trigger, player) {
+				const avengers = trigger.player === player ? player.getStorage("old_twyanshi").filter(i => i.isIn() && i.hp > 0) : [player];
+				for (const avenger of avengers) {
+					if (!trigger.source.isIn()) {
+						break;
+					}
+					avenger.line(trigger.source, "fire");
+					await trigger.source.damage(avenger, avenger.hp);
 				}
 			},
 			ai: {
@@ -27372,14 +27365,13 @@ const lmCharacter = {
 								if (target.hp > 1) {
 									return;
 								}
-								var num = 0;
+								let num = 0;
 								game.filterPlayer(current => {
-									if (current.getStorage("old_twyanshi").some(i => target == i)) {
+									if (current.getStorage("old_twyanshi").some(i => target === i)) {
 										num += current.hp;
 									}
 								});
-								var targets = target.getStorage("old_twyanshi").filter(i => i.isIn());
-								for (var targetx of targets) {
+								for (const targetx of target.getStorage("old_twyanshi").filter(i => i.isIn())) {
 									num += targetx.hp;
 								}
 								if (num >= player.hp) {
@@ -32242,16 +32234,16 @@ const lmCharacter = {
 		old_tw_niufudongxie: "旧牛辅董翓",
 		old_tw_niufudongxie_prefix: "旧",
 		old_twjuntun: "军屯",
-		old_twjuntun_info: "①游戏开始时或当其他角色濒死状态结算完成后，你可令一名角色获得【凶军】。<br>②当其他角色造成伤害后，若其拥有【凶军】，你获得等同于此次伤害值的暴虐值。",
+		old_twjuntun_info: `①游戏开始时或当其他角色死亡后，你可令一名角色获得${get.poptip("old_twxiongjun")}。②当其他角色造成伤害后，若其拥有${get.poptip("old_twxiongjun")}，你获得等同于此次伤害值的暴虐值。`,
 		old_twxiongxi: "凶袭",
 		old_twxiongxi_info: "每回合每名角色限一次，出牌阶段，你可以弃置X张牌对一名其他角色造成1点伤害（X为你的暴虐值与暴虐值上限之差）。",
 		old_twxiongjun: "凶军",
-		old_twxiongjun_info: "锁定技，当你造成伤害后，所有拥有【凶军】的角色摸一张牌。",
+		old_twxiongjun_info: `锁定技，当你造成伤害后，所有拥有${get.poptip("old_twxiongjun")}的角色摸一张牌。`,
 
 		old_xia_zhaoe: "旧赵娥",
 		old_xia_zhaoe_prefix: "旧",
 		old_twyanshi: "言誓",
-		old_twyanshi_info: "①游戏开始时，你选择一名其他角色，称为“言誓”角色。<br>②当你或“言誓”角色受到二者之外角色造成的伤害后，伤害来源获得1枚“誓”标记。<br>③你对有“誓”的角色使用牌无距离限制。<br>④当你对有“誓”的角色造成伤害时，此伤害+1，且当你对这些角色造成伤害后，你摸等同于伤害值的牌并移去其所有“誓”。",
+		old_twyanshi_info: "①游戏开始时，你选择一名其他角色，称为“言誓”角色。<br>②当你或“言誓”角色受到二者之外角色造成的伤害后，你摸一张牌并令伤害来源获得1枚“誓”标记。<br>③你对有“誓”的角色使用牌无距离限制。<br>④当你对有“誓”的角色造成伤害时，此伤害+1，且当你对这些角色造成伤害后，你摸等同于伤害值的牌并移去其1枚“誓”。",
 		old_twrenchou: "刃仇",
 		old_twrenchou_info: "锁定技。当你或“言誓”角色死亡时，若二者中的另一名角色A存活，A对杀死你或其的角色造成X点伤害（X为A的体力值）。",
 
