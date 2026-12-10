@@ -1331,15 +1331,6 @@ const characters = {
 		dieAudios: ["sb_gongsunzan"],
 		names: "公孙|瓒",
 	},
-	old_sb_sunquan: {
-		sex: "male",
-		group: "wu",
-		hp: 4,
-		skills: ["old_sbzhiheng", "old_sbtongye", "sbjiuyuan"],
-		img: "image/character/sb_sunquan.jpg",
-		dieAudios: ["sb_sunquan"],
-		isZhugong: true,
-	},
 	old_sb_huanggai: {
 		sex: "male",
 		group: "wu",

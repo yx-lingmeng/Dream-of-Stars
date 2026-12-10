@@ -23793,233 +23793,6 @@ const lmCharacter = {
 			},
 		},
 
-		//谋孙权
-		old_sbzhiheng: {
-			audio: "sbzhiheng",
-			locked: false,
-			mod: {
-				aiOrder(player, card, num) {
-					if (num <= 0 || get.itemtype(card) !== "card" || get.type(card) !== "equip") return num;
-					let eq = player.getEquip(get.subtype(card));
-					if (eq && get.equipValue(card) - get.equipValue(eq) < Math.max(1.2, 6 - player.hp)) return 0;
-				},
-			},
-			enable: "phaseUse",
-			usable: 1,
-			position: "he",
-			filterCard: lib.filter.cardDiscardable,
-			discard: false,
-			lose: false,
-			delay: false,
-			selectCard: [1, Infinity],
-			prompt(event) {
-				var count = _status.event.player.countMark("old_sbtongye");
-				var str = "出牌阶段限一次。你可以弃置任意张牌并摸等量的牌，若你以此法弃置的牌包括你所有手牌，则你多摸" + get.cnNumber(count + 1) + "张牌。";
-				return str;
-			},
-			check(card) {
-				var player = _status.event.player;
-				if (
-					get.position(card) == "h" &&
-					!player.countCards("h", "du") &&
-					(player.hp > 2 ||
-						!player.countCards("h", function (card) {
-							return get.value(card) >= 8;
-						}))
-				) {
-					return 1;
-				}
-				return 6 - get.value(card);
-			},
-			content() {
-				"step 0";
-				player.discard(cards);
-				event.num = 1;
-				var hs = player.getCards("h");
-				if (!hs.length) event.num = 0;
-				for (var i = 0; i < hs.length; i++) {
-					if (!cards.includes(hs[i])) {
-						event.num = 0;
-						break;
-					}
-				}
-				("step 1");
-				var all = event.num;
-				player.draw((all ? 1 + player.countMark("old_sbtongye") : 0) + cards.length);
-			},
-			ai: {
-				order(item, player) {
-					if (player.hasCard(i => get.value(i) > Math.max(6, 9 - player.hp), "he")) return 1;
-					return 10;
-				},
-				result: {
-					player: 1,
-				},
-				nokeep: true,
-				skillTagFilter(player, tag, arg) {
-					if (tag === "nokeep") return (!arg || (arg && arg.card && get.name(arg.card) === "tao")) && player.isPhaseUsing() && !player.getStat().skill.old_sbzhiheng && player.hasCard(card => get.name(card) !== "tao", "h");
-				},
-				threaten: 1.56,
-			},
-		},
-		old_sbtongye: {
-			audio: "sbtongye",
-			trigger: { player: "phaseJieshuBegin" },
-			forced: true,
-			onremove: true,
-			content() {
-				"step 0";
-				player
-					.chooseControl("变化", "不变")
-					.set("prompt", "统业：猜测场上装备数是否于你下回合准备阶段前发生变化")
-					.set("ai", () => {
-						let player = _status.event.player;
-						if (game.countPlayer() > 3) return "变化";
-						if (
-							game.countPlayer(function (current) {
-								return current.hasCard({ type: "equip" }, "e");
-							}) < game.countPlayer()
-						)
-							return "变化";
-						if (
-							game.countPlayer() == 2 &&
-							game.countPlayer(function (current) {
-								if (current != player) return current.countCards("e", { type: "equip" }) + current.countDisabledSlot();
-							}) >= 5
-						)
-							return "不变";
-						if (Math.random() < 0.3) return "变化";
-						return "不变";
-					});
-				("step 1");
-				if (result.control == "变化") {
-					player.addSkill("old_sbtongye_change", 1);
-					player.chat("变！");
-				} else {
-					player.addSkill("old_sbtongye_nochange", 1);
-					player.chat("不变！");
-				}
-				var num = game
-					.filterPlayer()
-					.map(i => i.countCards("e"))
-					.reduce((p, c) => p + c, 0);
-				player.removeMark("old_sbtongye_count", player.countMark("old_sbtongye_count"), false);
-				if (num > 0) player.addMark("old_sbtongye_count", num, false);
-				player.addSkill("old_sbtongye_settle");
-			},
-			marktext: "业",
-			intro: {
-				name: "统业",
-				name2: "业",
-				content: "mark",
-			},
-			ai: {
-				combo: "sbzhiheng",
-			},
-			subSkill: {
-				broadcast: {
-					trigger: {
-						global: ["loseAfter", "equipAfter", "addJudgeAfter", "gainAfter", "loseAsyncAfter", "addToExpansionAfter"],
-					},
-					charlotte: true,
-					silent: true,
-					filter(event, player) {
-						var num = 0;
-						game.countPlayer(function (current) {
-							var evt = event.getl(current);
-							if (evt && evt.es) num += evt.es.length;
-						});
-						if (event.name == "equip") num--;
-						return num != 0;
-					},
-					content() {
-						if (player.hasSkill("old_sbtongye_change")) player.markSkill("old_sbtongye_change");
-						if (player.hasSkill("old_sbtongye_nochange")) player.markSkill("old_sbtongye_nochange");
-					},
-				},
-				settle: {
-					audio: "sbtongye",
-					init(player) {
-						player.addSkill("old_sbtongye_broadcast");
-					},
-					trigger: { player: "phaseZhunbeiBegin" },
-					forced: true,
-					charlotte: true,
-					filter(event, player) {
-						return player.hasSkill("old_sbtongye_change") || player.hasSkill("old_sbtongye_nochange");
-					},
-					content() {
-						var delta =
-							game
-								.filterPlayer()
-								.map(i => i.countCards("e"))
-								.reduce((p, c) => p + c, 0) - player.countMark("old_sbtongye_count");
-						if ((player.hasSkill("old_sbtongye_change") && delta != 0) || (player.hasSkill("old_sbtongye_nochange") && delta == 0)) {
-							game.log(player, "猜测", "#g正确");
-							if (player.countMark("old_sbtongye") < 4) player.addMark("old_sbtongye", 1);
-						} else {
-							game.log(player, "猜测", "#y错误");
-							player.removeMark("old_sbtongye", 1);
-						}
-						player.removeSkill("old_sbtongye_change");
-						player.removeSkill("old_sbtongye_nochange");
-						player.removeSkill("old_sbtongye_settle");
-						player.removeSkill("old_sbtongye_broadcast");
-					},
-				},
-				change: {
-					charlotte: true,
-					mark: true,
-					marktext: "变",
-					intro: {
-						markcount(storage, player) {
-							return (
-								game
-									.filterPlayer()
-									.map(i => i.countCards("e"))
-									.reduce((p, c) => p + c, 0) - player.countMark("old_sbtongye_count")
-							);
-						},
-						mark(dialog, storage, player) {
-							dialog.addText(get.translation(player) + "猜测场上装备数发生变化");
-							var delta =
-								game
-									.filterPlayer()
-									.map(i => i.countCards("e"))
-									.reduce((p, c) => p + c, 0) - player.countMark("old_sbtongye_count");
-							if (delta == 0) dialog.addText("(当前未发生变化)");
-							else dialog.addText("(当前已" + (delta > 0 ? "增加" : "减少") + get.cnNumber(Math.abs(delta)) + "张装备牌)");
-						},
-					},
-				},
-				nochange: {
-					charlotte: true,
-					mark: true,
-					marktext: '<span style="text-decoration:line-through;">变</span>',
-					intro: {
-						markcount(storage, player) {
-							return (
-								game
-									.filterPlayer()
-									.map(i => i.countCards("e"))
-									.reduce((p, c) => p + c, 0) - player.countMark("old_sbtongye_count")
-							);
-						},
-						mark(dialog, storage, player) {
-							dialog.addText(get.translation(player) + "猜测场上装备数不发生变化");
-							var delta =
-								game
-									.filterPlayer()
-									.map(i => i.countCards("e"))
-									.reduce((p, c) => p + c, 0) - player.countMark("old_sbtongye_count");
-							if (delta == 0) dialog.addText("(当前未发生变化)");
-							else dialog.addText("(当前已" + (delta > 0 ? "增加" : "减少") + get.cnNumber(Math.abs(delta)) + "张装备牌)");
-						},
-					},
-				},
-			},
-		},
-
 		//谋黄盖
 		old_sbzhaxiang: {
 			audio: "sbzhaxiang",
@@ -24191,49 +23964,56 @@ const lmCharacter = {
 			},
 		},
 		old_sbfenwei: {
-			unique: true,
-			mark: true,
+			audio: "fenwei",
+			audioname2: { heqi: "fenwei_heqi" },
 			limited: true,
-			audio: "sbfenwei",
 			trigger: { global: "useCardToPlayered" },
 			filter(event, player) {
-				if (event.getParent().triggeredTargets3.length > 1) return false;
-				if (get.type(event.card) != "trick") return false;
-				if (get.info(event.card).multitarget) return false;
-				if (event.targets.length < 2) return false;
+				if (event.getParent().triggeredTargets3.length > 1) {
+					return false;
+				}
+				if (get.type(event.card) !== "trick") {
+					return false;
+				}
+				if (get.info(event.card).multitarget) {
+					return false;
+				}
+				if (event.targets.length < 2) {
+					return false;
+				}
 				return true;
 			},
-			direct: true,
+			async cost(event, trigger, player) {
+				event.result = await player
+					.chooseTarget(get.prompt(event.skill), `令${get.translation(trigger.card)}对任意名角色无效`, [1, trigger.targets.length], (card, player, target) => {
+						return get.event().targets.includes(target);
+					})
+					.set("ai", target => {
+						const player = get.player();
+						const trigger = get.event().getTrigger();
+						return -get.effect(target, trigger.card, trigger.player, player);
+					})
+					.set("targets", trigger.targets)
+					.forResult();
+			},
 			skillAnimation: true,
 			animationColor: "wood",
-			content() {
-				"step 0";
-				player
-					.chooseTarget(get.prompt("old_sbfenwei"), "令" + get.translation(trigger.card) + "对任意名角色无效", [1, trigger.targets.length], function (card, player, target) {
-						return _status.event.targets.includes(target);
-					})
-					.set("ai", function (target) {
-						var trigger = _status.event.getTrigger();
-						return -get.effect(target, trigger.card, trigger.player, _status.event.player);
-					})
-					.set("targets", trigger.targets);
-				("step 1");
-				if (result.bool) {
-					player.logSkill("old_sbfenwei", result.targets);
-					player.awakenSkill("old_sbfenwei");
-					trigger.getParent().excluded.addArray(result.targets);
-					event.num = Math.min(4, result.targets.length);
-				} else event.finish();
-				("step 2");
-				var cards = [];
-				for (var i = 0; i < num; i++) {
-					var card = get.cardPile2(function (card) {
-						return !cards.includes(card) && card.name == "guohe";
-					});
-					if (card) cards.push(card);
-					else break;
+			async content(event, trigger, player) {
+				player.awakenSkill(event.name);
+				trigger.getParent().excluded.addArray(event.targets);
+				await game.delayx();
+				const num = event.targets.length;
+				const cards = [];
+				for (let i = 0; i < num; i++) {
+					const card = get.cardPile2(card => card.name === "guohe" && !cards.includes(card));
+					if (!card) {
+						break;
+					}
+					cards.push(card);
 				}
-				if (cards.length) player.gain(cards, "gain2");
+				if (cards.length) {
+					await player.gain({ cards, animate: "gain2" });
+				}
 			},
 		},
 
@@ -26813,26 +26593,27 @@ const lmCharacter = {
 			},
 			audio: "twjingce",
 			trigger: { player: "useCardAfter" },
-			filter(event, player) {
-				var evt = event.getParent("phaseUse");
-				if (!evt || evt.player != player) return false;
-				var history = player.getHistory("useCard", function (evtx) {
-					return evtx.getParent("phaseUse") == evt;
-				});
-				return history && history.indexOf(event) == player.hp - 1;
-			},
 			frequent: true,
-			content() {
-				"step 0";
-				player.draw(player.hp);
-				("step 1");
+			filter(event, player) {
+				const evt = event.getParent("phaseUse");
+				if (!evt || evt.player !== player) {
+					return false;
+				}
+				const history = player.getHistory("useCard", evtx => {
+					return evtx.getParent("phaseUse") === evt;
+				});
+				return history && history.indexOf(event) === player.hp - 1;
+			},
+			async content(event, trigger, player) {
+				await player.draw(player.hp);
 				if (
 					player.getHistory("sourceDamage").length ||
-					player.getHistory("gain", function (evt) {
-						return evt.getParent("phaseUse") == trigger.getParent("phaseUse") && evt.getParent().name == "draw";
+					player.getHistory("gain", evt => {
+						return evt.getParent("phaseUse") === trigger.getParent("phaseUse") && evt.getParent().name === "draw";
 					}).length > 1
-				)
+				) {
 					player.addMark("old_twjingce", 1);
+				}
 			},
 		},
 		old_yuzhang: {
@@ -26843,32 +26624,48 @@ const lmCharacter = {
 			filter(event, player) {
 				return event.source && player.hasMark("old_twjingce");
 			},
-			direct: true,
-			content() {
-				"step 0";
-				var choiceList = ["令" + get.translation(trigger.source) + "本回合不能再使用或打出牌"];
-				var num = trigger.source.hp;
-				event.num = num;
-				if (trigger.source.countCards("he")) choiceList.push("令" + get.translation(trigger.source) + "弃置" + get.cnNumber(num) + "张牌");
-				player
-					.chooseControl("cancel2")
-					.set("prompt2", get.prompt2("old_yuzhang"))
-					.set("choiceList", choiceList)
-					.set("ai", function () {
-						var player = _status.event.player,
-							source = _status.event.source;
-						if (get.attitude(player, source) >= 0) return "cancel2";
-						if (source.hasSkillTag("noh") || source.hasSkillTag("noe") || source.countCards("h") >= 4) return 0;
-						if (source.hp > 1 && source.countCards("he") > 1) return 1;
-						return [0, 1].randomGet();
+			async cost(event, trigger, player) {
+				const { source } = trigger;
+				const choiceList = [`令${get.translation(source)}本回合不能再使用或打出牌`];
+				if (source.hasCards("he")) {
+					choiceList.push(`令${get.translation(source)}弃置${source.hp}张牌`);
+				}
+				const result = await player
+					.chooseControl({
+						controls: ["cancel2"],
+						prompt2: get.prompt2(event.skill),
+						choiceList,
+						ai: () => {
+							if (get.attitude(player, source) >= 0) {
+								return "cancel2";
+							}
+							if (source.hasSkillTag("noh") || source.hasSkillTag("noe") || source.countCards("h") >= 4) {
+								return 0;
+							}
+							if (source.hp > 1 && source.countCards("he") > 1) {
+								return 1;
+							}
+							return [0, 1].randomGet();
+						},
 					})
-					.set("source", trigger.source);
-				("step 1");
-				if (result.control != "cancel2") {
-					player.logSkill("old_yuzhang", trigger.source);
-					player.removeMark("old_twjingce", 1);
-					if (result.index == 0) trigger.source.addTempSkill("old_yuzhang_dontuse");
-					else trigger.source.chooseToDiscard("he", event.num, true);
+					.forResult();
+				event.result = {
+					bool: result.control !== "cancel2",
+					targets: [source],
+					cost_data: result.index,
+				};
+			},
+			async content(event, trigger, player) {
+				const { source } = trigger;
+				player.removeMark("old_twjingce", 1);
+				if (event.cost_data === 0) {
+					source.addTempSkill("old_yuzhang_dontuse");
+				} else {
+					await source.chooseToDiscard({
+						position: "he",
+						selectCard: source.hp,
+						forced: true,
+					});
 				}
 			},
 			group: "old_yuzhang_skip",
@@ -26882,19 +26679,20 @@ const lmCharacter = {
 						return player.hasMark("old_twjingce");
 					},
 					prompt2(event, player) {
-						var str = "弃置一枚“策”并跳过";
-						var list = lib.skill.old_yuzhang.subSkill.skip.trigger.player.slice();
-						list = list.map(i => i.slice(0, -6));
-						str += ["准备", "判定", "摸牌", "出牌", "弃牌", "结束"][list.indexOf(event.name)];
-						str += "阶段";
-						return str;
+						const list = lib.skill.old_yuzhang.subSkill.skip.trigger.player.slice().map(i => i.slice(0, -6));
+						const phaseName = ["准备", "判定", "摸牌", "出牌", "弃牌", "结束"][list.indexOf(event.name)];
+						return `弃置一枚“策”并跳过${phaseName}阶段`;
 					},
 					check(event, player) {
-						if (event.name == "phaseDiscard") return player.needsToDiscard();
-						if (event.name == "phaseJudge") return player.countCards("j");
+						if (event.name === "phaseDiscard") {
+							return player.needsToDiscard();
+						}
+						if (event.name === "phaseJudge") {
+							return player.hasCards("j");
+						}
 						return false;
 					},
-					content() {
+					async content(event, trigger, player) {
 						player.removeMark("old_twjingce", 1);
 						trigger.cancel();
 					},
@@ -26903,7 +26701,13 @@ const lmCharacter = {
 					charlotte: true,
 					mark: true,
 					mod: {
-						cardEnabled2(card) {
+						cardEnabled(card) {
+							return false;
+						},
+						cardRespondable(card) {
+							return false;
+						},
+						cardSavable(card) {
 							return false;
 						},
 					},
@@ -26922,23 +26726,31 @@ const lmCharacter = {
 			audio: "zhenshan",
 			enable: ["chooseToUse", "chooseToRespond"],
 			filter(event, player) {
-				if (event.type == "wuxie") return false;
-				var nh = player.countCards("h");
+				if (event.type === "wuxie") {
+					return false;
+				}
+				const nh = player.countCards("h");
 				if (
 					!game.hasPlayer(function (current) {
-						return current != player && current.countCards("h") < nh;
+						return current !== player && current.countCards("h") < nh;
 					})
 				) {
 					return false;
 				}
-				for (var i of lib.inpile) {
-					if (get.type(i) != "basic") continue;
-					var card = { name: i, isCard: true };
-					if (event.filterCard(card, player, event)) return true;
-					if (i == "sha") {
-						for (var j of lib.inpile_nature) {
+				for (const i of lib.inpile) {
+					if (get.type(i) !== "basic") {
+						continue;
+					}
+					const card = { name: i, isCard: true };
+					if (event.filterCard(card, player, event)) {
+						return true;
+					}
+					if (i === "sha") {
+						for (const j of lib.inpile_nature) {
 							card.nature = j;
-							if (event.filterCard(card, player, event)) return true;
+							if (event.filterCard(card, player, event)) {
+								return true;
+							}
 						}
 					}
 				}
@@ -26946,34 +26758,44 @@ const lmCharacter = {
 			},
 			chooseButton: {
 				dialog(event, player) {
-					var list = [];
-					for (var i of lib.inpile) {
-						if (get.type(i) != "basic") continue;
-						var card = { name: i, isCard: true };
-						if (event.filterCard(card, player, event)) list.push(["基本", "", i]);
-						if (i == "sha") {
-							for (var j of lib.inpile_nature) {
+					const list = [];
+					for (const i of lib.inpile) {
+						if (get.type(i) !== "basic") {
+							continue;
+						}
+						const card = { name: i, isCard: true };
+						if (event.filterCard(card, player, event)) {
+							list.push(["基本", "", i]);
+						}
+						if (i === "sha") {
+							for (const j of lib.inpile_nature) {
 								card.nature = j;
-								if (event.filterCard(card, player, event)) list.push(["基本", "", i, j]);
+								if (event.filterCard(card, player, event)) {
+									list.push(["基本", "", i, j]);
+								}
 							}
 						}
 					}
 					return ui.create.dialog("振赡", [list, "vcard"], "hidden");
 				},
 				check(button) {
-					var player = _status.event.player;
-					var card = { name: button.link[2], nature: button.link[3] };
-					if (card.name == "jiu") return 0;
+					const player = _status.event.player;
+					const card = { name: button.link[2], nature: button.link[3] };
+					if (card.name === "jiu") {
+						return 0;
+					}
 					if (
 						game.hasPlayer(function (current) {
 							return get.effect(current, card, player, player) > 0;
 						})
 					) {
-						if (card.name == "sha") {
-							var eff = player.getUseValue(card);
-							if (eff > 0) return 2.9 + eff / 10;
+						if (card.name === "sha") {
+							const eff = player.getUseValue(card);
+							if (eff > 0) {
+								return 2.9 + eff / 10;
+							}
 							return 0;
-						} else if (card.name == "tao" || card.name == "shan") {
+						} else if (card.name === "tao" || card.name === "shan") {
 							return 4;
 						}
 					}
@@ -26981,36 +26803,34 @@ const lmCharacter = {
 				},
 				backup(links, player) {
 					return {
-						filterCard() {
-							return false;
-						},
+						filterCard: () => false,
 						viewAs: {
 							name: links[0][2],
 							nature: links[0][3],
 							isCard: true,
 						},
 						selectCard: -1,
-						precontent() {
-							"step 0";
-							player
-								.chooseTarget(
-									"选择一名手牌数小于你的角色交换手牌",
-									function (card, player, target) {
-										return target != player && target.countCards("h") < player.countCards("h");
+						log: false,
+						async precontent(event, trigger, player) {
+							const result = await player
+								.chooseTarget({
+									prompt: "赈赡：选择一名手牌数小于你的角色交换手牌",
+									filterTarget(card, player, target) {
+										return target !== player && target.countCards("h") < player.countCards("h");
 									},
-									true
-								)
-								.set("ai", function (target) {
-									return get.attitude(player, target) * Math.sqrt(target.countCards("h") + 1);
-								});
-							("step 1");
-							if (result.bool) {
+									forced: true,
+									ai(target) {
+										return get.attitude(get.player(), target) * Math.sqrt(target.countCards("h") + 1);
+									},
+								})
+								.forResult();
+							if (result?.bool) {
 								player.logSkill("old_zhenshan", result.targets);
-								player.swapHandcards(result.targets[0]);
-								delete event.result.skill;
-							} else event.finish();
-							("step 2");
-							game.delayx();
+								await player.swapHandcards(result.targets[0]);
+							} else {
+								event.result.cancel = true;
+							}
+							await game.delayx();
 						},
 					};
 				},
@@ -27018,20 +26838,17 @@ const lmCharacter = {
 					return "选择" + get.translation(links[0][3] || "") + "【" + get.translation(links[0][2]) + "】的目标";
 				},
 			},
-			subSkill: {
-				used: { charlotte: true },
-			},
 			ai: {
 				order() {
-					var player = _status.event.player;
-					var event = _status.event;
-					var nh = player.countCards("h");
+					const player = _status.event.player;
+					const event = _status.event;
+					const nh = player.countCards("h");
 					if (
 						game.hasPlayer(function (current) {
 							return get.attitude(player, current) > 0 && current.countCards("h") < nh;
 						})
 					) {
-						if (event.type == "dying") {
+						if (event.type === "dying") {
 							if (event.filterCard({ name: "tao" }, player, event)) {
 								return 0.5;
 							}
@@ -27050,18 +26867,17 @@ const lmCharacter = {
 				respondSha: true,
 				respondShan: true,
 				skillTagFilter(player, tag, arg) {
-					var nh = player.countCards("h");
+					const nh = player.countCards("h");
 					return game.hasPlayer(function (current) {
-						return current != player && current.countCards("h") < nh;
+						return current !== player && current.countCards("h") < nh;
 					});
 				},
 				result: {
 					player(player) {
-						if (_status.event.type == "dying") {
+						if (_status.event.type === "dying") {
 							return get.attitude(player, _status.event.dying);
-						} else {
-							return 1;
 						}
+						return 1;
 					},
 				},
 			},
@@ -27180,7 +26996,7 @@ const lmCharacter = {
 					if (target.countCards("h") && game.hasPlayer(t => t !== target)) {
 						const result = await target
 							.chooseCardTarget({
-								prompt: "将一张手牌交给另一名其他角色并摸两张牌",
+								prompt: "将一张手牌交给另一名角色并摸两张牌",
 								filterCard: true,
 								forced: true,
 								filterTarget: lib.filter.notMe,
@@ -32287,13 +32103,6 @@ const lmCharacter = {
 		old_sbqiaomeng: "趫猛",
 		old_sbqiaomeng_info: "当你使用【杀】造成伤害后，若你有〖义从〗，你可以选择一项：⒈弃置受伤角色区域里的一张牌并摸两张牌；⒉获得4点蓄力值。",
 
-		old_sb_sunquan: "旧谋孙权",
-		old_sb_sunquan_prefix: "旧|谋",
-		old_sbzhiheng: "制衡",
-		old_sbzhiheng_info: "出牌阶段限一次。你可以弃置任意张牌并摸等量的牌，若你以此法弃置的牌包括你所有手牌，则你多摸X张牌（X为你的“业”数+1）。",
-		old_sbtongye: "统业",
-		old_sbtongye_info: "锁定技。结束阶段，你猜测场上装备牌数与你下一个准备阶段的场上装备牌数是否相等，并获得以下效果：你下一个准备阶段，若你猜对且“业”数小于4，你获得1枚“业”；若你猜错，你弃1枚“业”。",
-
 		old_sb_huanggai: "旧谋黄盖",
 		old_sb_huanggai_prefix: "旧|谋",
 		old_sbzhaxiang: "诈降",
@@ -32304,7 +32113,7 @@ const lmCharacter = {
 		old_sbqixi: "奇袭",
 		old_sbqixi_info: "你可以将一张黑色牌当作【过河拆桥】使用。你使用非转化非虚拟的【过河拆桥】可以改为：出牌阶段，对一名区域内有牌的角色使用，你弃置其区域内的所有牌。",
 		old_sbfenwei: "奋威",
-		old_sbfenwei_info: "限定技，当一名角色使用的锦囊牌指定了至少两名角色为目标时，你可以令此牌对其中任意名角色无效，然后你获得牌堆中的X张【过河拆桥】（X为你选择的角色数且X至多为4）。",
+		old_sbfenwei_info: "限定技，当一名角色使用的锦囊牌指定了至少两名角色为目标时，你可以令此牌对其中任意名角色无效，然后你获得牌堆中的X张【过河拆桥】（X为你选择的角色数）。",
 
 		old_sb_xiaoqiao: "旧谋小乔",
 		old_sb_xiaoqiao_prefix: "旧|谋",
@@ -32405,7 +32214,7 @@ const lmCharacter = {
 		old_tw_guohuai: "旧TW界郭淮",
 		old_tw_guohuai_prefix: "旧|TW|界",
 		old_twjingce: "精策",
-		old_twjingce_info: "当你于出牌阶段使用第X张牌时，你可以摸X张牌（X为你的体力值）。若此阶段你此前摸过牌或本回合造成过伤害，你获得一枚“策”标记。",
+		old_twjingce_info: "当你于出牌阶段使用第X张牌结算完毕后，你可以摸X张牌（X为你的体力值）。若此阶段你此前已摸过牌或本回合造成过伤害，你获得一枚“策”标记。",
 		old_yuzhang: "御嶂",
 		old_yuzhang_info: "你可以弃置一枚“策”标记，然后跳过一个阶段。当你受到伤害后，你可弃置一枚“策”标记，然后选择一项：⒈令伤害来源弃置X张牌（X为其体力值）；⒉令伤害来源本回合不能再使用或打出牌。",
 

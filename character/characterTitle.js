@@ -176,7 +176,6 @@ const characterTitles = {
 	old_sb_fazheng: "经学思谋",
 	old_sb_huangzhong: "没金铩羽",
 	old_sb_gongsunzan: "劲镇幽土",
-	old_sb_sunquan: "永开吴祚",
 	old_sb_huanggai: "毁身纾难",
 	old_sb_ganning: "兴王定霸",
 	old_sb_xiaoqiao: "矫情之花",
