@@ -3,13 +3,45 @@ const characters = {
 	//武将信息
 	//OL武将
 	//OL专属
-	old_dm_sunquan: {
+	old_ol_madai: {
+		sex: "male",
+		group: "shu",
+		hp: 4,
+		skills: ["mashu", "old_olqianxi"],
+		img: "image/character/ol_madai.jpg",
+		dieAudios: ["kol_madai"],
+	},
+	old_ol_liubiao: {
+		sex: "male",
+		group: "qun",
+		hp: 3,
+		skills: ["old_olzishou", "old_olzongshi"],
+		img: "image/character/ol_liubiao.jpg",
+		dieAudios: ["ol_liubiao"],
+	},
+	old_ol_wangyi: {
+		sex: "female",
+		group: "wei",
+		hp: 3,
+		skills: ["old_olzhenlie", "olmiji"],
+		img: "image/character/ol_wangyi.jpg",
+		dieAudios: ["ol_wangyi"],
+	},
+	old_ol_chengpu: {
 		sex: "male",
 		group: "wu",
 		hp: 4,
-		skills: ["olquanyu", "old_oltianen", "old_olqiangang"],
-		img: "image/character/dm_sunquan.jpg",
-		dieAudios: ["dm_sunquan"],
+		skills: ["dclihuo", "old_olchunlao"],
+		img: "image/character/ol_chengpu.jpg",
+		dieAudios: ["ol_chengpu"],
+	},
+	old_ol_yufan: {
+		sex: "male",
+		group: "wu",
+		hp: 3,
+		skills: ["old_olzongxuan", "old_olzhiyan"],
+		img: "image/character/re_yufan.jpg",
+		dieAudios: ["re_yufan"],
 	},
 	old_ol_sb_zhangrang: {
 		sex: "male",
@@ -56,45 +88,13 @@ const characters = {
 		isZhugong: true,
 		tempname: ["ol_sb_dongzhuo"],
 	},
-	old_ol_madai: {
-		sex: "male",
-		group: "shu",
-		hp: 4,
-		skills: ["mashu", "old_olqianxi"],
-		img: "image/character/ol_madai.jpg",
-		dieAudios: ["kol_madai"],
-	},
-	old_ol_liubiao: {
-		sex: "male",
-		group: "qun",
-		hp: 3,
-		skills: ["old_olzishou", "old_olzongshi"],
-		img: "image/character/ol_liubiao.jpg",
-		dieAudios: ["ol_liubiao"],
-	},
-	old_ol_wangyi: {
-		sex: "female",
-		group: "wei",
-		hp: 3,
-		skills: ["old_olzhenlie", "olmiji"],
-		img: "image/character/ol_wangyi.jpg",
-		dieAudios: ["ol_wangyi"],
-	},
-	old_ol_chengpu: {
+	old_dm_sunquan: {
 		sex: "male",
 		group: "wu",
 		hp: 4,
-		skills: ["dclihuo", "old_olchunlao"],
-		img: "image/character/ol_chengpu.jpg",
-		dieAudios: ["ol_chengpu"],
-	},
-	old_ol_yufan: {
-		sex: "male",
-		group: "wu",
-		hp: 3,
-		skills: ["old_olzongxuan", "old_olzhiyan"],
-		img: "image/character/re_yufan.jpg",
-		dieAudios: ["re_yufan"],
+		skills: ["olquanyu", "old_oltianen", "old_olqiangang"],
+		img: "image/character/dm_sunquan.jpg",
+		dieAudios: ["dm_sunquan"],
 	},
 	old_shen_caopi: {
 		sex: "male",
@@ -381,6 +381,15 @@ const characters = {
 	},
 
 	//群英荟萃
+	old_yinfuren: {
+		sex: "female",
+		group: "wei",
+		hp: 3,
+		skills: ["dcyingyu", "old_dcyongbi"],
+		img: "image/character/yinfuren.jpg",
+		dieAudios: ["yinfuren"],
+		names: "尹|null",
+	},
 	old_dc_zhangmancheng: {
 		sex: "male",
 		group: "qun",
@@ -493,7 +502,7 @@ const characters = {
 	},
 	old_star_zhugejin: {
 		sex: "male",
-		group: "shu",
+		group: "wu",
 		hp: 3,
 		skills: ["old_starzunjian", "old_starhongya"],
 		img: "image/character/star_zhugejin.jpg",
@@ -758,7 +767,7 @@ const characters = {
 		sex: "male",
 		group: "wu",
 		hp: 4,
-		skills: ["old_dcshenduan", "old_dckegou", "dcdixian"],
+		skills: ["oldx_dcshenduan", "oldx_dckegou", "dcdixian"],
 		img: "image/character/wu_lukang.jpg",
 		dieAudios: ["wu_lukang"],
 		clans: ["吴郡陆氏"],
@@ -1058,7 +1067,7 @@ const characters = {
 		sex: "male",
 		group: "wei",
 		hp: 4,
-		skills: ["oldx_jiebing", "old_hannan"],
+		skills: ["old_jiebing", "old_hannan"],
 		img: "image/character/yangfu.jpg",
 		dieAudios: ["yangfu"],
 	},
@@ -1330,15 +1339,6 @@ const characters = {
 		img: "image/character/sb_gongsunzan.jpg",
 		dieAudios: ["sb_gongsunzan"],
 		names: "公孙|瓒",
-	},
-	old_sb_sunquan: {
-		sex: "male",
-		group: "wu",
-		hp: 4,
-		skills: ["old_sbzhiheng", "old_sbtongye", "sbjiuyuan"],
-		img: "image/character/sb_sunquan.jpg",
-		dieAudios: ["sb_sunquan"],
-		isZhugong: true,
 	},
 	old_sb_huanggai: {
 		sex: "male",
@@ -1617,15 +1617,6 @@ const characters = {
 		dieAudios: ["sp_huangfusong"],
 		names: "皇甫|嵩",
 	},
-	old_yinfuren: {
-		sex: "female",
-		group: "wei",
-		hp: 3,
-		skills: ["old_dcyingyu", "old_dcyongbi"],
-		img: "image/character/yinfuren.jpg",
-		dieAudios: ["yinfuren"],
-		names: "尹|null",
-	},
 	old_tw_jiangji: {
 		sex: "male",
 		group: "wei",
@@ -1693,14 +1684,6 @@ const characters = {
 	},
 
 	//新一将成名
-	old_yj_zhoubuyi: {
-		sex: "male",
-		group: "wei",
-		hp: 3,
-		skills: ["old_mbhuiyao", "old_mbquesong"],
-		img: "image/character/yj_zhoubuyi.jpg",
-		dieAudios: ["yj_zhoubuyi"],
-	},
 	old_v_sunce: {
 		sex: "male",
 		group: "wu",

@@ -54,6 +54,7 @@ const characterTitles = {
 	old_re_zhangchunhua: "冷血皇后",
 
 	//群英荟萃
+	old_yinfuren: "委身允翕",
 	old_dc_zhangmancheng: "蚁萃宛洛",
 	old_dc_muludawang: "八纳洞主",
 	old_dc_weifeng: "趁浪逐波",
@@ -176,7 +177,6 @@ const characterTitles = {
 	old_sb_fazheng: "经学思谋",
 	old_sb_huangzhong: "没金铩羽",
 	old_sb_gongsunzan: "劲镇幽土",
-	old_sb_sunquan: "永开吴祚",
 	old_sb_huanggai: "毁身纾难",
 	old_sb_ganning: "兴王定霸",
 	old_sb_xiaoqiao: "矫情之花",
@@ -217,7 +217,6 @@ const characterTitles = {
 	old_tw_gexuan: "冲应真人",
 	old_jsrg_huangfusong: "安危定倾",
 	old_tw_huangfusong: "铁血柔肠",
-	old_yinfuren: "委身允翕",
 	old_tw_jiangji: "盛魏昌杰",
 	old_tw_zhangzhao: "功勋克举",
 	old_tw_zhanghong: "为世令器",
@@ -231,7 +230,6 @@ const characterTitles = {
 	old_new_simayi: "权控三势",
 
 	//新一将成名
-	old_yj_zhoubuyi: "稚雀清声",
 	old_v_sunce: "勇冠三江势",
 	old_wufu: "忠虹贯日",
 	old_lukai: "节概梗梗",
