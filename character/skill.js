@@ -12628,11 +12628,19 @@ const lmCharacter = {
 			},
 			logTarget: "player",
 			bannedList: ["bifa", "buqu", "gzbuqu", "songci", "funan", "xinfu_guhuo", "reguhuo", "huashen", "rehuashen", "old_guhuo", "shouxi", "xinpojun", "taoluan", "xintaoluan", "xinfu_yingshi", "zhenwei", "zhengnan", "xinzhengnan"],
+			//「锁定技，觉醒技，主公技，隐匿技等特殊技能除外」只在这里判：按钮列表、下发前复核、effect 的 init 三处共用
+			canBeDisabled(skill, target) {
+				const info = get.info(skill);
+				if (!info || info.sub || info.charlotte || info.zhuSkill || info.juexingji || info.hiddenSkill) {
+					return false;
+				}
+				if ((info.unique && !info.gainable) || lib.skill.old_dcduorui.bannedList.includes(skill)) {
+					return false;
+				}
+				return !get.is.locked(skill, target) && !get.skillCategoriesOf(skill, target).includes("持恒技");
+			},
 			getSkills(target) {
-				return target.getSkills(null, false, false).filter(skill => {
-					const info = get.info(skill);
-					return info && !info.sub && !info.charlotte && !info.limited && !get.skillCategoriesOf(skill, target).includes("持恒技") && !info.hiddenSkill && !info.zhuSkill && !info.juexingji && !info.dutySkill && !(info.unique && !info.gainable) && !(target.disabledSkills[skill] || []).includes("old_dcduorui_effect") && !lib.skill.old_dcduorui.bannedList.includes(skill);
-				});
+				return target.getSkills(null, false, false).filter(skill => lib.skill.old_dcduorui.canBeDisabled(skill, target) && !(target.disabledSkills[skill] || []).includes("old_dcduorui_effect"));
 			},
 			async content(event, trigger, player) {
 				const target = event.targets[0];
@@ -12662,7 +12670,7 @@ const lmCharacter = {
 					const result = await player
 						.chooseControl(controls)
 						.set("prompt", `夺锐：选择一项`)
-						.set("prompt2", `1.废除${get.translation(target)}的一个装备栏直到你的下个出牌阶段开始；2.令其一个技能失效直到你的下个出牌阶段开始`)
+						.set("prompt2", `1.废除${get.translation(target)}的一个装备栏直到你的下个出牌阶段开始或你死亡；2.令其一个技能失效直到你的下个出牌阶段开始或你死亡`)
 						.set("target", target)
 						.set("ai", () => {
 							const evt = get.event();
@@ -12695,10 +12703,7 @@ const lmCharacter = {
 						return;
 					}
 					//下发前按同一口径再滤一次，列表来源以后变了也不会绕过这条规则
-					const list = result.links.slice().filter(skill => {
-						const info = get.info(skill);
-						return info && !info.limited && !get.skillCategoriesOf(skill, target).includes("持恒技");
-					});
+					const list = result.links.slice().filter(skill => lib.skill.old_dcduorui.canBeDisabled(skill, target));
 					if (!list.length) {
 						return;
 					}
@@ -12743,14 +12748,11 @@ const lmCharacter = {
 				}
 				player.storage[skill] = [];
 			},
-			group: "old_dcduorui_restore",
+			group: ["old_dcduorui_restore", "old_dcduorui_restore_die"],
 			subSkill: {
 				effect: {
 					init(player, skill) {
-						const list = (player.storage[skill] || []).filter(key => {
-							const info = get.info(key);
-							return info && !info.limited && !get.skillCategoriesOf(key, player).includes("持恒技");
-						});
+						const list = (player.storage[skill] || []).filter(key => lib.skill.old_dcduorui.canBeDisabled(key, player));
 						if (list.length) {
 							player.disableSkill(skill, list);
 						}
@@ -12814,6 +12816,33 @@ const lmCharacter = {
 							}
 						}
 						player.setStorage("old_dcduorui", newStorage, true);
+					},
+				},
+				restore_die: {
+					charlotte: true,
+					trigger: { player: "die" },
+					//阵亡时 dead 标记先加、触发技默认不发动，只能靠 forceDie 把自己记下的效果收掉
+					forceDie: true,
+					filter(event, player) {
+						return player.getStorage("old_dcduorui", []).some(info => info?.player && (info.equip?.length || info.skill?.length));
+					},
+					forced: true,
+					silent: true,
+					//你死亡：出牌阶段开始与死亡谁先到按谁收；这里不判目标是否在场，阵亡/离场的目标复活后也要能拿回技能
+					async content(event, trigger, player) {
+						const storage = player.getStorage("old_dcduorui", []);
+						for (const info of storage) {
+							if (!info?.player) {
+								continue;
+							}
+							if (info.equip?.length) {
+								await info.player.enableEquip(info.equip);
+							}
+							if (info.skill?.length) {
+								info.player.removeSkill("old_dcduorui_effect");
+							}
+						}
+						player.setStorage("old_dcduorui", [], true);
 					},
 				},
 			},
@@ -18250,17 +18279,22 @@ const lmCharacter = {
 					if ((event.relatedEvent || event.getParent())?.name === "useCard") {
 						return false;
 					}
-					if (!event.getl(player)?.cards2?.length) {
+					if (name === "loseAfter" && event.getParent()?.name === "loseAsync") {
+						return false;
+					}
+					//gain 内部给原主建的那次 lose 带 getlx:false，getl 返回的是空 map，只能读事件自身的 cards2
+					const lost = name === "loseAfter" ? event.cards2 : event.getl(player)?.cards2;
+					if (!lost?.length) {
 						return false;
 					}
 				}
 				const source = name === "damageEnd" ? event.source : null;
-				return game.hasPlayer(current => current !== player && current !== source && current.countCards("h") > 0);
+				return game.hasPlayer(current => current !== player && current !== source && current.countGainableCards(player, "he") > 0);
 			},
 			async content(event, trigger, player) {
 				const result = await player
 					.chooseTarget("借兵：选择一名其他角色", get.skillInfoTranslation("old_jiebing", null, false), true, (card, player, target) => {
-						return player !== target && target !== _status.event.sourcex && target.countCards("h") > 0;
+						return player !== target && target !== _status.event.sourcex && target.countGainableCards(player, "he") > 0;
 					})
 					.set("sourcex", trigger.source)
 					.set("ai", target => get.effect(target, { name: "shunshou_copy2" }, player, player))
@@ -18273,21 +18307,13 @@ const lmCharacter = {
 				if (target.ai.shown > 0) {
 					player.addExpose(0.15);
 				}
-				const cardResult = await player
-					.choosePlayerCard({
-						target,
-						position: "h",
-						visible: true,
-						forced: true,
-						ai: button => get.value(button.link, _status.event.target),
-					})
-					.forResult();
-				if (!cardResult.bool) {
+				const cards = target.getGainableCards(player, "he").randomGets(1);
+				if (!cards.length) {
 					return;
 				}
-				const card = cardResult.links[0];
-				await player.gain({ cards: [card], source: target, animate: "give" });
-				await player.showCards([card], "借兵");
+				await player.gain({ cards, source: target, animate: "give" });
+				await player.showCards(cards, "借兵");
+				const card = cards[0];
 				if (get.owner(card) === player && player.hasUseTarget(card)) {
 					await player.chooseUseTarget(card);
 				}
@@ -23615,16 +23641,9 @@ const lmCharacter = {
 		old_sbliegong: {
 			audio: "sbliegong",
 			mod: {
-				aiOrder(player, card, num) {
-					if (num > 0 && (card.name === "sha" || get.tag(card, "draw"))) {
-						return num + 6;
-					}
-				},
 				targetInRange(card, player, target) {
-					if (get.name(card, player) === "sha" && typeof get.number(card) === "number") {
-						if (get.distance(player, target) <= get.number(card)) {
-							return true;
-						}
+					if (card.name == "sha" && typeof get.number(card) == "number" && get.distance(player, target) <= get.number(card)) {
+						return true;
 					}
 				},
 			},
@@ -23687,8 +23706,21 @@ const lmCharacter = {
 				player.addTempSkill("old_sbliegong_clear");
 				const target = trigger.target;
 				target.addTempSkill("old_sbliegong_block");
-				// 记录[此【杀】, 已记录花色]；markAuto会广播给客机，比对时用cardid（联机下实体牌不是同一引用）
-				target.markAuto("old_sbliegong_block", [[evt.card, storage]]);
+				if (!target.storage.old_sbliegong_block) {
+					target.storage.old_sbliegong_block = [];
+				}
+				target.storage.old_sbliegong_block.push([evt.card, storage]);
+				lib.skill.old_sbliegong.updateBlocker(target);
+			},
+			updateBlocker(player) {
+				const list = [];
+				const storage = player.storage.old_sbliegong_block;
+				if (storage?.length) {
+					for (const i of storage) {
+						list.addArray(i[1]);
+					}
+				}
+				player.storage.old_sbliegong_blocker = list;
 			},
 			ai: {
 				threaten: 3.5,
@@ -23732,12 +23764,9 @@ const lmCharacter = {
 					},
 				},
 				block: {
-					charlotte: true,
-					onremove: true,
 					mod: {
 						cardEnabled(card, player) {
-							const storage = player.getStorage("old_sbliegong_block");
-							if (!storage.length) {
+							if (!player.storage.old_sbliegong_blocker) {
 								return;
 							}
 							const suit = get.suit(card);
@@ -23748,17 +23777,11 @@ const lmCharacter = {
 							if (evt.name !== "chooseToUse") {
 								evt = evt.getParent("chooseToUse");
 							}
-							const respond = evt?.respondTo?.[1];
-							if (!respond) {
+							const cards = player.storage.old_sbliegong_block.map(i => i[0]);
+							if (!evt || !evt.respondTo || !cards.includes(evt.respondTo[1])) {
 								return;
 							}
-							const suits = [];
-							for (const item of storage) {
-								if (item[0] === respond || (item[0]?.cardid != null && item[0].cardid == respond.cardid)) {
-									suits.addArray(item[1]);
-								}
-							}
-							if (suits.includes(suit)) {
+							if (player.storage.old_sbliegong_blocker.includes(suit)) {
 								return false;
 							}
 						},
@@ -23770,22 +23793,33 @@ const lmCharacter = {
 					},
 					forced: true,
 					firstDo: true,
+					charlotte: true,
 					popup: false,
+					onremove(player) {
+						delete player.storage.old_sbliegong_block;
+						delete player.storage.old_sbliegong_blocker;
+					},
 					filter(event, player) {
 						const evt = event.getParent("useCard", true, true);
 						if (evt && evt.effectedCount < evt.effectCount) {
 							return false;
 						}
-						if (!event.card) {
+						if (!event.card || !player.storage.old_sbliegong_block) {
 							return false;
 						}
-						return player.getStorage("old_sbliegong_block").some(i => i[0] === event.card || (i[0]?.cardid != null && i[0].cardid == event.card.cardid));
+						return player.storage.old_sbliegong_block.some(i => i[0] === event.card);
 					},
 					async content(event, trigger, player) {
-						const list = player.getStorage("old_sbliegong_block").filter(i => i[0] === trigger.card || (i[0]?.cardid != null && i[0].cardid == trigger.card?.cardid));
-						player.unmarkAuto("old_sbliegong_block", list);
-						if (!player.getStorage("old_sbliegong_block").length) {
+						const storage = player.storage.old_sbliegong_block;
+						for (const item of storage.slice()) {
+							if (item[0] === trigger.card) {
+								storage.remove(item);
+							}
+						}
+						if (!storage.length) {
 							player.removeSkill(event.name);
+						} else {
+							lib.skill.old_sbliegong.updateBlocker(player);
 						}
 					},
 				},
@@ -27349,7 +27383,7 @@ const lmCharacter = {
 			trigger: { global: "phaseBefore", player: "enterGame" },
 			forced: true,
 			locked: false,
-			onremove: true,
+			direct: true,
 			intro: {
 				content: "players",
 			},
@@ -27364,16 +27398,29 @@ const lmCharacter = {
 					}
 				},
 			},
-			async cost(event, trigger, player) {
-				event.result = await player
+			//forced 会整段跳过 cost（content.ts:4126-4128），选目标只能写进 content；
+			//direct 用来关掉引擎那条不带目标的自动战报，改由 content 手动 logSkill
+			async content(event, trigger, player) {
+				const result = await player
 					.chooseTarget("言誓：选择一名其他角色", lib.filter.notMe, true)
 					.set("ai", target => get.attitude(get.player(), target))
 					.forResult();
-			},
-			async content(event, trigger, player) {
-				const target = event.targets[0];
+				if (!result?.bool || !result.targets?.length) {
+					return;
+				}
+				const target = result.targets[0];
 				player.logSkill("old_twyanshi", target);
-				player.markAuto("old_twyanshi", [target]);
+				//描述是「一名」：换人上场的 enterGame 再触发时覆盖前一个，不是累加
+				player.setStorage("old_twyanshi", [target], true);
+			},
+			onremove(player, skill) {
+				//失去言誓时把已经发出去的“誓”一并收回，别留孤儿标记
+				for (const current of game.players.concat(game.dead)) {
+					if (current.hasMark("old_twyanshi_mark")) {
+						current.clearMark("old_twyanshi_mark");
+					}
+				}
+				player.storage[skill] = [];
 			},
 			subSkill: {
 				hurt: {
@@ -27436,21 +27483,21 @@ const lmCharacter = {
 				if (!event.source || !event.source.isIn()) {
 					return false;
 				}
+				const yanshi = player.getStorage("old_twyanshi");
 				if (event.player === player) {
-					return player.getStorage("old_twyanshi").some(i => i.isIn() && i.hp > 0);
+					return yanshi.some(i => i.isIn() && i.hp > 0);
 				}
-				return player.getStorage("old_twyanshi").includes(event.player) && player.isIn() && player.hp > 0;
+				return yanshi.includes(event.player) && player.isIn() && player.hp > 0;
 			},
 			logTarget: "source",
 			async content(event, trigger, player) {
-				const avengers = trigger.player === player ? player.getStorage("old_twyanshi").filter(i => i.isIn() && i.hp > 0) : [player];
-				for (const avenger of avengers) {
-					if (!trigger.source.isIn()) {
-						break;
-					}
-					avenger.line(trigger.source, "fire");
-					await trigger.source.damage(avenger, avenger.hp);
+				//「另一名角色A」按单数处理：只取一名存活的言誓角色反伤，不连段
+				const avenger = trigger.player === player ? player.getStorage("old_twyanshi").find(i => i.isIn() && i.hp > 0) : player;
+				if (!avenger || !trigger.source.isIn()) {
+					return;
 				}
+				avenger.line(trigger.source, "fire");
+				await trigger.source.damage(avenger, avenger.hp);
 			},
 			ai: {
 				combo: "old_twyanshi",
@@ -30636,7 +30683,7 @@ const lmCharacter = {
 		hf_zhiti: {
 			audio: "drlt_zhiti",
 			trigger: {
-				player: ["phaseEnd", "phaseDrawBegin2", "damageEnd"],
+				player: ["phaseUseBegin", "phaseEnd", "phaseDrawBegin2", "damageEnd"],
 				global: ["juedouAfter", "chooseToCompareAfter", "compareMultipleAfter"],
 			},
 			forced: true,
@@ -30644,38 +30691,46 @@ const lmCharacter = {
 				if (name == "phaseDrawBegin2") {
 					return !event.numFixed;
 				}
-				if (name == "phaseEnd") {
-					const targets = game.filterPlayer(current => current != player && player.inRangeOf(current));
-					return targets.length > 0 && targets.every(current => current.isDamaged()) && game.hasPlayer(current => current != player && current.countEnabledSlot() > 0);
+				if (name == "phaseUseBegin" || name == "phaseEnd") {
+					const targets = game.filterPlayer(current => current != player && player.inRange(current));
+					if (!targets.length || !targets.every(current => current.isDamaged())) {
+						return false;
+					}
+					if (name == "phaseUseBegin") {
+						return !!get.cardPile2(card => get.is.damageCard(card));
+					}
+					return game.hasPlayer(current => current != player && current.countEnabledSlot() > 0);
 				}
-				//② 自己没有可恢复的装备栏就不必发动
 				if (!player.hasDisabledSlot()) {
 					return false;
 				}
-				//② 受到伤害后
 				if (name == "damageEnd") {
 					return true;
 				}
 				if (![event.player, event.target].includes(player)) {
 					return false;
 				}
-				//②【决斗】胜利
 				if (name == "juedouAfter") {
 					return !!event.turn && event.turn !== player;
 				}
-				//② 拼点胜利
 				if (event.preserve) {
 					return false;
 				}
 				return player === event.player ? event.num1 > event.num2 : event.num1 < event.num2;
 			},
 			async content(event, trigger, player) {
-				//③ 摸牌阶段的额定摸牌数
 				if (event.triggername == "phaseDrawBegin2") {
 					trigger.num += game.countPlayer(current => current.isDamaged());
 					return;
 				}
-				//① 废除一名其他角色的一个装备栏
+				if (event.triggername == "phaseUseBegin") {
+					const card = get.cardPile2(cardx => get.is.damageCard(cardx));
+					if (card) {
+						game.log(player, "获得了一张牌");
+						await player.gain({ cards: [card], animate: "draw" });
+					}
+					return;
+				}
 				if (event.triggername == "phaseEnd") {
 					const result = await player
 						.chooseTarget(
@@ -30686,7 +30741,6 @@ const lmCharacter = {
 						)
 						.forResult();
 					const { targets } = result;
-					//chooseToDisable 的决策者是 source，栏位由发动者指定
 					const ai = (event, receiver, list) => {
 						const cards = receiver.getCards("e");
 						const may = list.filter(slot => cards.some(card => get.subtypes(card).includes(slot)));
@@ -30695,15 +30749,12 @@ const lmCharacter = {
 					await targets[0].chooseToDisable({ source: player, ai });
 					return;
 				}
-				//② 恢复一个装备栏
 				await player.chooseToEnable();
 			},
 			mod: {
-				//③ 手牌上限
 				maxHandcard(player, num) {
 					return num + game.countPlayer(current => current.isDamaged());
 				},
-				//③ 出杀次数
 				cardUsable(card, player, num) {
 					if (card.name == "sha") {
 						return num + game.countPlayer(current => current.isDamaged());
@@ -30714,7 +30765,6 @@ const lmCharacter = {
 		},
 		g_hf_zhiti: {
 			mod: {
-				// ① 你攻击范围内已受伤的其他角色手牌上限-1
 				maxHandcard(player, num) {
 					if (player.isDamaged()) {
 						return num - game.countPlayer(current => current != player && current.hasSkill("hf_zhiti") && current.inRange(player));
@@ -31282,7 +31332,7 @@ const lmCharacter = {
 		old_dcduorui: "夺锐",
 		old_dcduorui_effect: "失效技能",
 		old_dcduorui_effect_bg: "锐",
-		old_dcduorui_info: "你对其他角色造成伤害时，你可以选择一项：1.废除其一个装备栏直到你的下个出牌阶段开始；2.令其当前拥有的一个技能失效直到你的下个出牌阶段开始。(限定技，觉醒技，主公技，隐匿技，使命技等特殊技能除外)",
+		old_dcduorui_info: "你对其他角色造成伤害时，你可以选择一项：1.废除其一个装备栏直到你的下个出牌阶段开始或你死亡；2.令其当前拥有的一个技能失效直到你的下个出牌阶段开始或你死亡（锁定技，觉醒技，主公技，隐匿技等特殊技能除外）。",
 		old_dczhiti: "止啼",
 		old_dczhiti_info: "锁定技，摸牌阶段你多摸X张牌（X为场上所有被废除的装备栏数）；其他角色弃牌阶段结束时，若其有被废除的装备栏，你弃置其区域内等量张牌。",
 
@@ -31509,7 +31559,7 @@ const lmCharacter = {
 		old_yangfu: "旧杨阜",
 		old_yangfu_prefix: "旧",
 		old_jiebing: "借兵",
-		old_jiebing_info: "锁定技，你受到伤害后或你不因使用而失去牌后，须选择除伤害来源以外的一名其他角色，观看其手牌并获得其一张牌，展示之，然后你可以使用之。",
+		old_jiebing_info: "锁定技。你受到伤害后或你不因使用而失去牌后，须选择除伤害来源以外的一名其他角色，你随机获得其一张牌，展示之，然后你可以使用之。",
 		old_hannan: "扞难",
 		old_hannan_info: "出牌阶段限两次，你可以与一名其他角色拼点，拼点赢的角色对拼点没赢的角色造成1点伤害，然后你获得拼点牌中的伤害牌。",
 
@@ -31711,7 +31761,7 @@ const lmCharacter = {
 		old_sb_huangzhong: "旧谋黄忠",
 		old_sb_huangzhong_prefix: "旧|谋",
 		old_sbliegong: "烈弓",
-		old_sbliegong_info: "①你使用【杀】可以选择你距离不大于此【杀】点数的角色为目标。<br>②当你使用牌时，或成为其他角色使用牌的目标后，你记录此牌的花色。<br>③当你使用【杀】指定唯一目标后，若你〖烈弓<br>②〗的记录不为空，则你可亮出牌堆顶的X张牌（X为你〖烈弓<br>②〗记录过的花色数-1），令此【杀】的伤害值基数+Y（Y为亮出牌中被〖烈弓<br>②〗记录过花色的牌的数量），且目标角色不能使用〖烈弓<br>②〗记录过花色的牌响应此【杀】。此【杀】使用结算结束后，你清除〖烈弓<br>②〗的记录。",
+		old_sbliegong_info: "①你使用【杀】可以选择你距离不大于此【杀】点数的角色为目标。<br>②当你使用牌时，或成为其他角色使用牌的目标后，你记录此牌的花色。<br>③当你使用【杀】指定唯一目标后，若你〖烈弓②〗的记录不为空，则你可亮出牌堆顶的X张牌（X为你〖烈弓②〗记录过的花色数-1），令此【杀】的伤害值基数+Y（Y为亮出牌中被〖烈弓②〗记录过花色的牌的数量），且目标角色不能使用〖烈弓②〗记录过花色的牌响应此【杀】。此【杀】使用结算结束后，你清除〖烈弓②〗的记录。",
 
 		old_sb_gongsunzan: "旧谋公孙瓒",
 		old_sb_gongsunzan_prefix: "旧|谋",
@@ -32148,7 +32198,7 @@ const lmCharacter = {
 		"#ext:星之梦/audio/die/wangtaowangyue2:die": "这次比试不算，再来……",
 
 		hf_zhiti: "止啼",
-		hf_zhiti_info: "锁定技。①你攻击范围内已受伤的其他角色手牌上限-1；回合结束时，若你攻击范围内的其他角色均已受伤，你废除一名其他角色的一个装备栏。<br>②当你拼点或【决斗】胜利/受到伤害后，你恢复一个装备栏。<br>③你的手牌上限，出杀次数，摸牌阶段的额定摸牌数+X（X为场上已受伤的角色数）",
+		hf_zhiti_info: "锁定技。①你攻击范围内已受伤的其他角色手牌上限-1；出牌阶段开始时/回合结束时，若你攻击范围内的其他角色均已受伤，你获得一张伤害牌/废除一名其他角色的一个装备栏。<br>②当你拼点或【决斗】胜利/受到伤害后，你恢复一个装备栏。<br>③你的手牌上限，使用【杀】的次数上限，摸牌阶段的额定摸牌数+X（X为场上已受伤的角色数）",
 	},
 };
 if (!_status.postReconnect.extErdai_skill) {
