@@ -23615,16 +23615,9 @@ const lmCharacter = {
 		old_sbliegong: {
 			audio: "sbliegong",
 			mod: {
-				aiOrder(player, card, num) {
-					if (num > 0 && (card.name === "sha" || get.tag(card, "draw"))) {
-						return num + 6;
-					}
-				},
 				targetInRange(card, player, target) {
-					if (get.name(card, player) === "sha" && typeof get.number(card) === "number") {
-						if (get.distance(player, target) <= get.number(card)) {
-							return true;
-						}
+					if (card.name == "sha" && typeof get.number(card) == "number" && get.distance(player, target) <= get.number(card)) {
+						return true;
 					}
 				},
 			},
@@ -23687,8 +23680,21 @@ const lmCharacter = {
 				player.addTempSkill("old_sbliegong_clear");
 				const target = trigger.target;
 				target.addTempSkill("old_sbliegong_block");
-				// 记录[此【杀】, 已记录花色]；markAuto会广播给客机，比对时用cardid（联机下实体牌不是同一引用）
-				target.markAuto("old_sbliegong_block", [[evt.card, storage]]);
+				if (!target.storage.old_sbliegong_block) {
+					target.storage.old_sbliegong_block = [];
+				}
+				target.storage.old_sbliegong_block.push([evt.card, storage]);
+				lib.skill.old_sbliegong.updateBlocker(target);
+			},
+			updateBlocker(player) {
+				const list = [];
+				const storage = player.storage.old_sbliegong_block;
+				if (storage?.length) {
+					for (const i of storage) {
+						list.addArray(i[1]);
+					}
+				}
+				player.storage.old_sbliegong_blocker = list;
 			},
 			ai: {
 				threaten: 3.5,
@@ -23732,12 +23738,9 @@ const lmCharacter = {
 					},
 				},
 				block: {
-					charlotte: true,
-					onremove: true,
 					mod: {
 						cardEnabled(card, player) {
-							const storage = player.getStorage("old_sbliegong_block");
-							if (!storage.length) {
+							if (!player.storage.old_sbliegong_blocker) {
 								return;
 							}
 							const suit = get.suit(card);
@@ -23748,17 +23751,11 @@ const lmCharacter = {
 							if (evt.name !== "chooseToUse") {
 								evt = evt.getParent("chooseToUse");
 							}
-							const respond = evt?.respondTo?.[1];
-							if (!respond) {
+							const cards = player.storage.old_sbliegong_block.map(i => i[0]);
+							if (!evt || !evt.respondTo || !cards.includes(evt.respondTo[1])) {
 								return;
 							}
-							const suits = [];
-							for (const item of storage) {
-								if (item[0] === respond || (item[0]?.cardid != null && item[0].cardid == respond.cardid)) {
-									suits.addArray(item[1]);
-								}
-							}
-							if (suits.includes(suit)) {
+							if (player.storage.old_sbliegong_blocker.includes(suit)) {
 								return false;
 							}
 						},
@@ -23770,22 +23767,33 @@ const lmCharacter = {
 					},
 					forced: true,
 					firstDo: true,
+					charlotte: true,
 					popup: false,
+					onremove(player) {
+						delete player.storage.old_sbliegong_block;
+						delete player.storage.old_sbliegong_blocker;
+					},
 					filter(event, player) {
 						const evt = event.getParent("useCard", true, true);
 						if (evt && evt.effectedCount < evt.effectCount) {
 							return false;
 						}
-						if (!event.card) {
+						if (!event.card || !player.storage.old_sbliegong_block) {
 							return false;
 						}
-						return player.getStorage("old_sbliegong_block").some(i => i[0] === event.card || (i[0]?.cardid != null && i[0].cardid == event.card.cardid));
+						return player.storage.old_sbliegong_block.some(i => i[0] === event.card);
 					},
 					async content(event, trigger, player) {
-						const list = player.getStorage("old_sbliegong_block").filter(i => i[0] === trigger.card || (i[0]?.cardid != null && i[0].cardid == trigger.card?.cardid));
-						player.unmarkAuto("old_sbliegong_block", list);
-						if (!player.getStorage("old_sbliegong_block").length) {
+						const storage = player.storage.old_sbliegong_block;
+						for (const item of storage.slice()) {
+							if (item[0] === trigger.card) {
+								storage.remove(item);
+							}
+						}
+						if (!storage.length) {
 							player.removeSkill(event.name);
+						} else {
+							lib.skill.old_sbliegong.updateBlocker(player);
 						}
 					},
 				},
@@ -31711,7 +31719,7 @@ const lmCharacter = {
 		old_sb_huangzhong: "旧谋黄忠",
 		old_sb_huangzhong_prefix: "旧|谋",
 		old_sbliegong: "烈弓",
-		old_sbliegong_info: "①你使用【杀】可以选择你距离不大于此【杀】点数的角色为目标。<br>②当你使用牌时，或成为其他角色使用牌的目标后，你记录此牌的花色。<br>③当你使用【杀】指定唯一目标后，若你〖烈弓<br>②〗的记录不为空，则你可亮出牌堆顶的X张牌（X为你〖烈弓<br>②〗记录过的花色数-1），令此【杀】的伤害值基数+Y（Y为亮出牌中被〖烈弓<br>②〗记录过花色的牌的数量），且目标角色不能使用〖烈弓<br>②〗记录过花色的牌响应此【杀】。此【杀】使用结算结束后，你清除〖烈弓<br>②〗的记录。",
+		old_sbliegong_info: "①你使用【杀】可以选择你距离不大于此【杀】点数的角色为目标。<br>②当你使用牌时，或成为其他角色使用牌的目标后，你记录此牌的花色。<br>③当你使用【杀】指定唯一目标后，若你〖烈弓②〗的记录不为空，则你可亮出牌堆顶的X张牌（X为你〖烈弓②〗记录过的花色数-1），令此【杀】的伤害值基数+Y（Y为亮出牌中被〖烈弓②〗记录过花色的牌的数量），且目标角色不能使用〖烈弓②〗记录过花色的牌响应此【杀】。此【杀】使用结算结束后，你清除〖烈弓②〗的记录。",
 
 		old_sb_gongsunzan: "旧谋公孙瓒",
 		old_sb_gongsunzan_prefix: "旧|谋",
