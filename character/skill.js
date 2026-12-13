@@ -18292,11 +18292,12 @@ const lmCharacter = {
 				return game.hasPlayer(current => current !== player && current !== source && current.countGainableCards(player, "he") > 0);
 			},
 			async content(event, trigger, player) {
+				const source = event.triggername === "damageEnd" ? trigger.source : null;
 				const result = await player
 					.chooseTarget("借兵：选择一名其他角色", get.skillInfoTranslation("old_jiebing", null, false), true, (card, player, target) => {
 						return player !== target && target !== _status.event.sourcex && target.countGainableCards(player, "he") > 0;
 					})
-					.set("sourcex", trigger.source)
+					.set("sourcex", source)
 					.set("ai", target => get.effect(target, { name: "shunshou_copy2" }, player, player))
 					.forResult();
 				if (!result.bool) {
@@ -18315,7 +18316,7 @@ const lmCharacter = {
 				await player.showCards(cards, "借兵");
 				const card = cards[0];
 				if (get.owner(card) === player && player.hasUseTarget(card)) {
-					await player.chooseUseTarget(card);
+					await player.chooseUseTarget(card, true);
 				}
 			},
 			ai: {
@@ -31559,7 +31560,7 @@ const lmCharacter = {
 		old_yangfu: "旧杨阜",
 		old_yangfu_prefix: "旧",
 		old_jiebing: "借兵",
-		old_jiebing_info: "锁定技。你受到伤害后或你不因使用而失去牌后，须选择除伤害来源以外的一名其他角色，你随机获得其一张牌，展示之，然后你可以使用之。",
+		old_jiebing_info: "锁定技。你受到伤害后或你不因使用而失去牌后，须选择除伤害来源以外的一名其他角色，你随机获得其一张牌并展示之，然后你使用之。",
 		old_hannan: "扞难",
 		old_hannan_info: "出牌阶段限两次，你可以与一名其他角色拼点，拼点赢的角色对拼点没赢的角色造成1点伤害，然后你获得拼点牌中的伤害牌。",
 

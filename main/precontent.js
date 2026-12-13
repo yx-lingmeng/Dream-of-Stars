@@ -5,6 +5,7 @@ import {} from "../js/pause.js";
 import {} from "../js/connect.js";
 import {} from "../js/broadcast.js";
 import {} from "../js/private.js";
+import {} from "../js/deckmonitor.js";
 export async function precontent(config, pack) {
 	{
 		//本体版本检测：最低适配 1.11.5，1.11.5.x / 1.11.6 / 更高的版本都视为通过
@@ -28,6 +29,11 @@ export async function precontent(config, pack) {
 			game.saveExtensionConfig("星之梦", "enable", false);
 			game.reload();
 		}
+	}
+	//阶段提示配置合并：旧版是「阶段提示」开关 + 「阶段提示样式」两个选项，
+	//新版只留「阶段提示」一个下拉，这里把老存档的 boolean 值迁移成 off / "1" / "2"
+	if (typeof lib.config.extension_星之梦_tphaseTip === "boolean") {
+		game.saveConfig("extension_星之梦_tphaseTip", lib.config.extension_星之梦_tphaseTip ? lib.config.extension_星之梦_tphaseTipStyle || "1" : "off");
 	}
 	if (lib.config && lib.config[`extension_凌梦自用_enable`]) {
 		alert("Tip:建议删除旧扩展凌梦自用");
@@ -1181,8 +1187,13 @@ export async function precontent(config, pack) {
 			global: ["phaseBegin", "phaseZhunbeiBefore", "phaseJudgeBefore", "phaseDrawBefore", "phaseUseBefore", "phaseDiscardBefore", "phaseJieshuBefore", "phaseEnd", "phaseAfter"],
 		},
 		filter: function (event, player) {
-			const config = lib.config.extension_星之梦_tphaseTipStyle;
-			return config && lib.config.extension_星之梦_tphaseTip;
+			//阶段提示已合并成一个下拉：off = 关闭，"1" = 手杀，"2" = 十周年
+			//（兼容老的 boolean 存档，迁移逻辑在 precontent 开头）
+			const setting = lib.config.extension_星之梦_tphaseTip;
+			if (setting === true) {
+				return !!lib.config.extension_星之梦_tphaseTipStyle;
+			}
+			return !!setting && setting !== "off";
 		},
 		async content(event, trigger) {
 			//=== 重要：本函数在联机时会在「所有机器」上各自执行一次，但每台机器要走的路径不同 ===
@@ -1191,7 +1202,8 @@ export async function precontent(config, pack) {
 			//   （客机上的 broadcastAll 是空操作：game.online 为真会直接 return，客机也没有 lib.node 可广播）
 			const showTip = (phasename, player) => {
 				//只认「本机是否开启了本扩展」：没开的机器什么都不做
-				if (!lib.config.extension_星之梦_tphaseTip) return;
+				const setting = lib.config.extension_星之梦_tphaseTip;
+				if (!setting || setting === "off") return;
 				if (!player || !player.node) return;
 
 				//提示挂在角色框内，所以每个角色各有一个；取不到或已从框上脱落时按需重建
@@ -1229,7 +1241,8 @@ export async function precontent(config, pack) {
 
 				if (!player.isIn()) return;
 
-				const config = lib.config.extension_星之梦_tphaseTipStyle;
+				//老存档是 boolean 开关 + 单独的样式键，新存档直接一个值
+				const config = setting === true ? lib.config.extension_星之梦_tphaseTipStyle : setting;
 				const basePath = "extension/星之梦/image/JDTS/";
 				const imageTypes = ["hhks", "zbjd", "pdjd", "mpjd", "cpjd", "qpjd", "jsjd", "hhjs"];
 				const phases = ["Begin", "ZhunbeiBefore", "JudgeBefore", "DrawBefore", "UseBefore", "DiscardBefore", "JieshuBefore", "End"];
@@ -1343,7 +1356,8 @@ export async function precontent(config, pack) {
 			//主机负责把显示逻辑发给客机；客机上 broadcastAll 是空操作（game.online 为真直接 return，也没有 lib.node 可广播），
 			//所以客机（以及单机）必须自己直接执行，否则「主机没装扩展时客机自己开了扩展」这种情况会完全没有提示
 			const isHost = !game.online && !!(lib.node && lib.node.clients);
-			if (isHost && lib.config.extension_星之梦_tphaseTip) {
+			const localEnabled = !!lib.config.extension_星之梦_tphaseTip && lib.config.extension_星之梦_tphaseTip !== "off";
+			if (isHost && localEnabled) {
 				game.broadcastAll(showTip, event.triggername, trigger.player);
 			} else {
 				showTip(event.triggername, trigger.player);

@@ -357,8 +357,7 @@ body.xzm-avatar-mobile .pausedbg > .content > .headbg {
 	mask-repeat: no-repeat;
 }
 
-#sidebar > div,
-#sidebar3 > div {
+#sidebar > div {
 	margin: 5px;
 }
 
@@ -384,18 +383,6 @@ body.xzm-avatar-mobile .pausedbg > .content > .headbg {
 /* 改动：技能名颜色改为 铜褐橙 */
 #sidebar > div > .greentext {
 	color: rgb(190, 100, 40);
-	letter-spacing: 4px;
-	text-shadow:
-		0 1px 0 #4c4037,
-		0 -1px 0 #4c4037,
-		1px 0 0 #4c4037,
-		-1px 0 0 #4c4037,
-		0 0 1px #4c4037;
-}
-/*●弃牌堆卡牌名称 */
-#sidebar3 > div {
-	color: rgb(255, 255, 25);/*亮黄*/
-	font-size: 19px;
 	letter-spacing: 4px;
 	text-shadow:
 		0 1px 0 #4c4037,

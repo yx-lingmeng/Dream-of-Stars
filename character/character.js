@@ -529,7 +529,7 @@ const characters = {
 	old_dc_zhushuo: {
 		sex: "male",
 		group: "wei",
-		hp: 4,
+		hp: 5,
 		skills: ["dczsshuhe", "old_dcjilie"],
 		img: "image/character/dc_zhushuo.jpg",
 		dieAudios: ["dc_zhushuo"],

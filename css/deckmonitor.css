@@ -1,0 +1,19 @@
+/* 星之梦 · 记牌器
+ * 页签栏、牌堆顶底的「小牌」结构样式都写在 js 里（行内 + !important），
+ * 这里只留统计页的兜底和空状态；统计列的观感沿用本体 .deckMonitor 的样式。
+ */
+
+.popupContainer.deckMonitor.xzm-dm .xzm-content.xzm-pile {
+	display: block;
+	overflow: auto;
+	padding: 8px 12px;
+}
+
+.popupContainer.deckMonitor.xzm-dm .xzm-empty {
+	width: 100%;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	color: #c2b597;
+	font-size: 1.2em;
+}

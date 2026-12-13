@@ -66,6 +66,11 @@ function xzmApplyRecordIdentity(identity, source) {
 	identity.style.backgroundColor = "rgba(0, 0, 0, 0.35)";
 }
 if (lib.config.extension_星之梦_pause) {
+	//记录框里的身份标记走的是菜单模式（ui.click.pauseClick），
+	//本体「标记身份操作」如果是「单击」就点不出菜单，这里自动切过去
+	if (lib.config.mark_identity_style !== "menu") {
+		game.saveConfig("mark_identity_style", "menu");
+	}
 	lib.init.css(lib.assetURL + "extension/星之梦/css", "pause");
 	// ● 记录框里保留“某某进入了XX阶段”的记录：
 	//   参考包（以及游戏里可能装的十周年UI）会在暂停时给这些行加 recg-hide 并隐藏，
@@ -494,14 +499,6 @@ if (lib.config.extension_星之梦_pause) {
 			// ● 高度确定后再算缩放（这时 clientHeight / 头像实测尺寸才是最终值）
 			xzmFitAvatarColumn(columnbox);
 		}
-		ui.sidebar3.innerHTML = "";
-		if (lib.config.show_discardpile) {
-			for (var i = 0; i < ui.discardPile.childNodes.length; i++) {
-				var div = ui.create.div(ui.sidebar3);
-				div.innerHTML = get.translation(ui.discardPile.childNodes[i]);
-				ui.sidebar3.insertBefore(div, ui.sidebar3.firstChild);
-			}
-		}
 		historybg.appendChild(ui.sidebar);
 		// ● 新增：记录框内的记录行标记（空白行 → 分隔线），并刷新一次显隐
 		//   注：参考包原本会把“某某进入了XX阶段”这类记录也隐藏掉（recg-hide），这里保留显示，和本体记录一致
@@ -518,7 +515,6 @@ if (lib.config.extension_星之梦_pause) {
 			//   所以这里不需要参考包里那套 _logSeq 重排；只需在打完标记后按逻辑顺序刷新一次显隐并去重
 			applySidebarDisplay(null);
 		}
-		node.appendChild(ui.sidebar3);
 		ui.historybar.classList.add("paused");
 		ui.arena.classList.add("paused");
 		ui.window.classList.add("touchinfohidden");
