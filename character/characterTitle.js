@@ -75,7 +75,6 @@ const characterTitles = {
 	//限定专属
 	old_lizhaoyi: "贞骨陨玉",
 	old_caofang: "迷瞑终觉",
-	old_dc_zhushuo: "醇浆遏斗",
 	old_liufuren: "恶嫉蔑死",
 	old_renwan: "孤贞不徙",
 	oldx_renwan: "孤贞不徙",

@@ -162,7 +162,6 @@ const characterReplaces = {
 	xin_zhangzhongjing: ["old_xin_zhangzhongjing", "xin_zhangzhongjing"],
 	xia_zhaoe: ["old_xia_zhaoe", "xia_zhaoe"],
 	zhugejing: ["old_zhugejing", "zhugejing"],
-	dc_zhushuo: ["old_dc_zhushuo", "dc_zhushuo"],
 
 	//十常侍
 	shichangshi: ["lm_shichangshi", "old_shichangshi"],
