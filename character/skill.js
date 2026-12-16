@@ -18228,8 +18228,8 @@ const lmCharacter = {
 					if (name === "loseAfter" && event.getParent()?.name === "loseAsync") {
 						return false;
 					}
-					//gain 内部给原主建的那次 lose 带 getlx:false，getl 返回的是空 map，只能读事件自身的 cards2
-					const lost = name === "loseAfter" ? event.cards2 : event.getl(player)?.cards2;
+					//只认手牌：loseAfter 直接读事件自身的 hs（gain 内部给原主建的那次 lose 带 getlx:false，getl 拿不到）；loseAsyncAfter 读 getl 汇总的 hs
+					const lost = name === "loseAfter" ? event.hs : event.getl(player)?.hs;
 					if (!lost?.length) {
 						return false;
 					}
@@ -18261,7 +18261,7 @@ const lmCharacter = {
 				await player.gain({ cards, source: target, animate: "give" });
 				await player.showCards(cards, "借兵");
 				const card = cards[0];
-				if (get.owner(card) === player && player.hasUseTarget(card)) {
+				if (get.type(card) === "equip" && get.owner(card) === player && player.hasUseTarget(card)) {
 					await player.chooseUseTarget(card, true);
 				}
 			},
@@ -31501,7 +31501,7 @@ const lmCharacter = {
 		old_yangfu: "旧杨阜",
 		old_yangfu_prefix: "旧",
 		old_jiebing: "借兵",
-		old_jiebing_info: "锁定技。你受到伤害后或你不因使用而失去牌后，须选择除伤害来源以外的一名其他角色，你随机获得其一张牌并展示之，然后你使用之。",
+		old_jiebing_info: "锁定技。当你受到伤害后或当你不因使用而失去手牌后，你须选择一名不为伤害来源的其他角色，随机获得其一张牌并展示之。若此牌为装备牌，则你使用之。",
 		old_hannan: "扞难",
 		old_hannan_info: "出牌阶段限两次，你可以与一名其他角色拼点，拼点赢的角色对拼点没赢的角色造成1点伤害，然后你获得拼点牌中的伤害牌。",
 

@@ -1,41 +1,38 @@
 import { lib, game, ui, get, ai, _status } from "noname";
 
-/* 星之梦 · 记牌器
- * 取代本体的 ui.deckMonitor：本体按钮只在扩展关闭时才露出来。
- * 四个页签：
- *   暗牌     —— 完整牌池里既不在公开区域、也不在我手上的牌（按位置算，不按身份算）
- *   弃牌堆   —— 弃牌堆
- *   牌堆顶底 —— 我认知的牌堆前 10 / 后 10 个槽位，不知道的位置显示「暗牌」
- *   手牌     —— 选一个其他角色，看他手牌里「我已经知道」的牌（明牌、暗牌分开数）
- * 数据全在本地算，主机没装扩展也能用：暗牌和弃牌堆只依赖公开信息，
- * 牌堆顶底只记「我自己的观察」，别人看到了什么本来就与我无关。
- * 手牌只记「屏幕上真的看见过」的东西：展示、观看、明置、公开拿牌。宁可少记，不记错。
- */
+// 星之梦 · 记牌器
 
 const CONFIG_KEY = "extension_星之梦_deckmonitor";
-// 顶/底各显示多少个槽位；暗槽也占名额
 const SLOT_LIMIT = 10;
-// 弃牌堆页显示「最近进入弃牌堆」的几张
 const RECENT_LIMIT = 5;
-// 一行五张时单张最宽多少；超过就整行居中、两侧留白（牌的大小固定）
 const SLOT_MAX = 150;
-// 牌堆变动没有统一钩子，靠轮询 + 自校验兜底
 const TICK = 300;
-// 面板打开时的刷新间隔，别每帧重绘
-const REFRESH = 500;
-// 拿牌动画期间牌还没进手牌节点：gain2 是 300~500ms，所以 pending 要等得比一个轮询周期久
+const FALLBACK_SYNC = 1000;
 const PENDING_TTL = 3000;
+const HAND_MISSING_TTL = 1500;
+const FORCE_PROMOTE_TTL = 5000;
+const PUBLIC_USE_FORCE_TTL = 60000;
+const GUEST_REQUEST_TIMEOUT = 1500;
+const GUEST_REFRESH_OPEN = 2000;
+const PUBLIC_FORCE_REFRESH_MARGIN = 30000;
+const PUBLIC_FORCE_REFRESH_RETRY = 5000;
 
-// ---------- 牌堆认知 ----------
-// view 与真实牌堆槽位一一对应：元素是「我确定在这个位置的牌」，null 表示不知道
 const knowledge = {
 	view: null,
-	// 连续对不上的次数：结算途中牌堆会临时变动，连续两次才算真的乱序
-	mismatch: 0,
-	// 本人观星刚结束：顺序是我自己排的，可以直接采信真实位置
 	reorder: false,
-	// 已经看过、但还没回到牌堆的牌（观星时牌会先待在处理区），等它们回去再落位
-	pending: new Set(),
+	reorderTokens: [],
+	known: new Set(),
+	forcePromote: new Map(),
+	forceWatchAt: 0,
+	suppressed: new Set(),
+	lastPileKeys: null,
+	sides: new Map(),
+	drawSignals: [],
+	remoteWaiting: false,
+	remoteAmbiguous: false,
+	remoteAtRequest: 0,
+	remoteRanges: [],
+	pendingChoice: 0,
 };
 
 let enabled = false;
@@ -45,123 +42,636 @@ let popup = null;
 let tab = "dark";
 let tabNodes = [];
 let tabHead = null;
-// 回合切换时给弃牌堆拍一张快照：只有快照之后进堆的牌才算「本回合」的
 let turnPhaseNumber = null;
 let turnStartDiscards = null;
-let lastRender = 0;
+let guestTurnSnapshotPending = false;
+let guestTurnSnapshotRequestFrom = 0;
 let lastSig = "";
+let lastFullSync = 0;
+let syncTimer = null;
+let guestRefreshTimer = null;
+let observers = [];
+let observedElements = new WeakSet();
 
-// ---------- 其他角色的手牌认知 ----------
-// known:   已经确认、且此刻仍在他手上的牌（只有这些会被画出来）
-// pending: 事件里看到、还没确认进他手牌的牌（Map<card, 过期时间>，永远不显示）
-// missing: 暂时定位不到的牌，给一次轮询宽限
 const handRecords = {
 	known: new Map(),
 	pending: new Map(),
 	missing: new Map(),
 };
-// 手牌页当前选中的角色
 let handSelected = null;
 
-// ---------- 工具 ----------
+const guestPile = {
+	draw: [],
+	discard: [],
+	ready: false,
+	pending: false,
+	requestToken: 0,
+	listener: null,
+	listenerWs: null,
+	lastRequest: 0,
+	dataRequestToken: 0,
+	lastError: null,
+	queued: false,
+	queuedCritical: false,
+	waitingForOpen: false,
+	openRequestToken: 0,
+	warnedDecode: false,
+};
+
+const fallbackCardKeys = new WeakMap();
+let fallbackCardKeySeq = 0;
+
+function cardKey(card) {
+	if (!card) {
+		return null;
+	}
+	if (typeof card === "string") {
+		return card;
+	}
+	if (typeof card !== "object") {
+		return null;
+	}
+	if (card.cardid !== undefined && card.cardid !== null && card.cardid !== "") {
+		return String(card.cardid);
+	}
+	let key = fallbackCardKeys.get(card);
+	if (!key) {
+		key = "xzm:" + ++fallbackCardKeySeq;
+		fallbackCardKeys.set(card, key);
+	}
+	return key;
+}
+
+function isCardLike(card) {
+	if (!card || typeof card !== "object") {
+		return false;
+	}
+	const type = get.itemtype(card);
+	if (type === "card") {
+		return true;
+	}
+	if (type && ["player", "players", "event", "dialog", "button", "cards", "select", "position"].includes(type)) {
+		return false;
+	}
+	if (Array.isArray(card.cards) && card.cards.length) {
+		return false;
+	}
+	return card.cardid !== undefined || (typeof card.name === "string" && (typeof card.suit === "string" || typeof card.number === "number"));
+}
+
+function uniqueCards(cards) {
+	const map = new Map();
+	for (const card of cards || []) {
+		if (!isCardLike(card)) {
+			continue;
+		}
+		const key = cardKey(card);
+		if (key && !map.has(key)) {
+			map.set(key, card);
+		}
+	}
+	return Array.from(map.values());
+}
+
+function collectPhysicalCards(value, out, depth = 0) {
+	if (!value || depth > 4) {
+		return;
+	}
+	if (Array.isArray(value)) {
+		const type = get.itemtype(value);
+		if (type === "cards") {
+			for (const card of value) {
+				if (isCardLike(card)) {
+					out.push(card);
+				}
+			}
+			return;
+		}
+		for (const item of value) {
+			collectPhysicalCards(item, out, depth + 1);
+		}
+		return;
+	}
+	if (typeof value !== "object") {
+		return;
+	}
+	const type = get.itemtype(value);
+	if (type === "card") {
+		out.push(value);
+		return;
+	}
+	if (type === "vcard" && Array.isArray(value.cards)) {
+		collectPhysicalCards(value.cards, out, depth + 1);
+		return;
+	}
+	if (Array.isArray(value.cards) && value.cards.length) {
+		collectPhysicalCards(value.cards, out, depth + 1);
+		return;
+	}
+	if (isCardLike(value)) {
+		out.push(value);
+	}
+}
+
+function extractCards(value) {
+	const out = [];
+	collectPhysicalCards(value, out);
+	return uniqueCards(out);
+}
+
+function isInfoHiddenCard(card) {
+	const classList = card && (card.classList || (card.node && card.node.classList));
+	return !!(classList && typeof classList.contains === "function" && classList.contains("infohidden"));
+}
+
+function extractVisibleCards(value) {
+	return extractCards(value).filter(card => !isInfoHiddenCard(card) && (card.name || (card.cardid !== undefined && card.cardid !== null && card.cardid !== "")));
+}
+
+function useGuestPile() {
+	return !!(enabled && game.online && _status.connectMode);
+}
+
+function guestSocketReady() {
+	return !!(game.ws && !game.ws.closed && typeof game.ws.send === "function");
+}
+
 function pileCards() {
+	if (useGuestPile()) {
+		return guestPile.draw;
+	}
 	return ui.cardPile ? Array.from(ui.cardPile.childNodes) : [];
 }
 
-// 处理区有牌说明正在观星/判定/展示：牌堆处于中间态，这时候比对会误伤
 function isBusy() {
-	return !!(ui.ordering && ui.ordering.childElementCount);
+	return !useGuestPile() && !!(ui.ordering && ui.ordering.childElementCount);
+}
+
+function rememberKnownKey(key, force) {
+	if (!key) {
+		return null;
+	}
+	knowledge.known.add(key);
+	knowledge.suppressed.delete(key);
+	if (force) {
+		const now = Date.now();
+		const ttl = typeof force === "number" ? force : FORCE_PROMOTE_TTL;
+		const expire = now + ttl;
+		const isPublic = force === PUBLIC_USE_FORCE_TTL;
+		knowledge.forcePromote.set(key, { expire, atRequest: guestPile.requestToken, public: isPublic });
+		if (isPublic && useGuestPile() && !popup) {
+			const due = Math.max(now, expire - PUBLIC_FORCE_REFRESH_MARGIN);
+			if (!knowledge.forceWatchAt || due < knowledge.forceWatchAt) {
+				knowledge.forceWatchAt = due;
+			}
+		}
+	}
+	return key;
+}
+
+function rememberKnownCard(card, force) {
+	if (!card) {
+		return null;
+	}
+	return rememberKnownKey(cardKey(card), force);
+}
+
+function rememberKnownCards(cards, force) {
+	for (const card of cards || []) {
+		if (card) {
+			rememberKnownCard(card, force);
+		}
+	}
 }
 
 function resetKnowledge() {
 	knowledge.view = null;
-	knowledge.mismatch = 0;
 	knowledge.reorder = false;
-	knowledge.pending.clear();
+	knowledge.reorderTokens = [];
+	knowledge.known.clear();
+	knowledge.forcePromote.clear();
+	knowledge.forceWatchAt = 0;
+	knowledge.suppressed.clear();
+	knowledge.lastPileKeys = null;
+	knowledge.sides.clear();
+	knowledge.drawSignals = [];
+	knowledge.remoteWaiting = false;
+	knowledge.remoteAmbiguous = false;
+	knowledge.remoteAtRequest = 0;
+	knowledge.remoteRanges = [];
+	knowledge.pendingChoice = 0;
 }
 
-// 待落位的牌回到牌堆后，按真实槽位补进认知
-function applyPending(pos) {
-	if (!knowledge.view || !knowledge.pending.size) {
+function expireForcePromote() {
+	const now = Date.now();
+	for (const [key, info] of Array.from(knowledge.forcePromote)) {
+		if (!info || info.expire <= now) {
+			knowledge.forcePromote.delete(key);
+		}
+	}
+}
+
+function forcePromoteReady(key) {
+	const info = knowledge.forcePromote.get(key);
+	if (!info) {
+		return false;
+	}
+	if (useGuestPile() && guestPile.dataRequestToken <= info.atRequest) {
+		return false;
+	}
+	return true;
+}
+
+function markSelfPileOp() {
+	knowledge.reorder = true;
+	const token = guestPile.requestToken;
+	if (!knowledge.reorderTokens.includes(token)) {
+		knowledge.reorderTokens.push(token);
+	}
+	if (knowledge.remoteWaiting) {
+		knowledge.remoteAmbiguous = true;
+		knowledge.remoteAtRequest = Math.max(knowledge.remoteAtRequest, token);
+	}
+}
+
+function finishSelfPileOp() {
+	scheduleSync();
+	if (useGuestPile()) {
+		requestGuestPile("pile", true);
+	}
+}
+
+function noteDrawSignal(count) {
+	if (!(count > 0)) {
 		return;
 	}
-	for (const card of Array.from(knowledge.pending)) {
-		const index = pos.get(card);
-		if (typeof index !== "number" || index >= knowledge.view.length) {
-			continue;
-		}
-		knowledge.view[index] = card;
-		knowledge.pending.delete(card);
+	const atRequest = guestPile.requestToken;
+	knowledge.drawSignals.push({ count, atRequest });
+	if (knowledge.remoteWaiting) {
+		knowledge.remoteAmbiguous = true;
+		knowledge.remoteAtRequest = Math.max(knowledge.remoteAtRequest, atRequest);
 	}
 }
 
-// 把认知对齐到真实牌堆：只有「已知牌整体平移」这种能解释的变化才保留认知
-function reconcile() {
-	const real = pileCards();
+function recordRemotePileOp(ranges) {
+	if (!ranges || !ranges.length) {
+		return;
+	}
+	const token = guestPile.requestToken;
+	if (knowledge.remoteWaiting) {
+		knowledge.remoteAmbiguous = true;
+		knowledge.remoteAtRequest = Math.max(knowledge.remoteAtRequest, token);
+		return;
+	}
+	knowledge.remoteWaiting = true;
+	knowledge.remoteRanges = ranges;
+	knowledge.remoteAtRequest = token;
+	knowledge.remoteAmbiguous = knowledge.reorder || knowledge.drawSignals.length > 0;
+	scheduleSync();
+}
+
+function maybeRefreshPublicForce() {
+	if (!useGuestPile()) {
+		return;
+	}
+	const now = Date.now();
+	let earliest = 0;
+	for (const info of knowledge.forcePromote.values()) {
+		if (!info || !info.public || info.expire <= now) {
+			continue;
+		}
+		if (!earliest || info.expire < earliest) {
+			earliest = info.expire;
+		}
+	}
+	if (!earliest || popup || guestPile.waitingForOpen) {
+		knowledge.forceWatchAt = 0;
+		return;
+	}
+	if (!knowledge.forceWatchAt) {
+		knowledge.forceWatchAt = Math.max(now, earliest - PUBLIC_FORCE_REFRESH_MARGIN);
+	}
+	if (now < knowledge.forceWatchAt || knowledge.pendingChoice > 0 || guestPile.pending) {
+		return;
+	}
+	requestGuestPile("force", true);
+	knowledge.forceWatchAt = now + PUBLIC_FORCE_REFRESH_RETRY;
+}
+
+function collectPileSurvivors(view, pos, real) {
+	const survivors = [];
+	const shifts = new Set();
+	if (view) {
+		for (let index = 0; index < view.length; index++) {
+			const key = cardKey(view[index]);
+			if (!key) {
+				continue;
+			}
+			const now = pos.get(key);
+			if (typeof now !== "number") {
+				continue;
+			}
+			shifts.add(now - index);
+			survivors.push([now, real[now]]);
+		}
+	}
+	return { survivors, shifts };
+}
+
+function findAffectedPileSide(view, pos, sides) {
+	const groups = { top: new Set(), bottom: new Set(), "": new Set() };
+	if (view) {
+		for (let index = 0; index < view.length; index++) {
+			const key = cardKey(view[index]);
+			if (!key) {
+				continue;
+			}
+			const now = pos.get(key);
+			if (typeof now !== "number") {
+				continue;
+			}
+			const side = sides.get(key) || "";
+			if (groups[side]) {
+				groups[side].add(now - index);
+			}
+		}
+	}
+	const bad = [];
+	for (const side of ["top", "bottom", ""]) {
+		if (groups[side].size > 1) {
+			bad.push(side);
+		}
+	}
+	if (bad.length === 1 && bad[0]) {
+		return bad[0];
+	}
+	return null;
+}
+
+function clearPileSide(view, side) {
+	if (!view) {
+		return 0;
+	}
+	let count = 0;
+	for (let index = 0; index < view.length; index++) {
+		const key = cardKey(view[index]);
+		if (!key || knowledge.sides.get(key) !== side) {
+			continue;
+		}
+		view[index] = null;
+		knowledge.sides.delete(key);
+		knowledge.forcePromote.delete(key);
+		if (knowledge.known.has(key)) {
+			knowledge.suppressed.add(key);
+		}
+		count++;
+	}
+	return count;
+}
+
+function rebuildPileSides(view, readyForceKeys) {
+	const previous = knowledge.sides;
+	const next = new Map();
+	for (let index = 0; index < view.length; index++) {
+		const key = cardKey(view[index]);
+		if (!key) {
+			continue;
+		}
+		let side = previous.get(key) || "";
+		if (readyForceKeys.has(key) || !side) {
+			if (index < SLOT_LIMIT) {
+				side = "top";
+			} else if (index >= view.length - SLOT_LIMIT) {
+				side = "bottom";
+			}
+		}
+		if (side) {
+			next.set(key, side);
+		}
+	}
+	knowledge.sides = next;
+}
+
+function processPileState(observable) {
 	if (isBusy()) {
 		return;
 	}
-	const pos = new Map();
-	real.forEach((card, index) => pos.set(card, index));
-	// 挂着的牌如果既不在牌堆也不在处理区，说明它已经被摸走/弃掉了，别一直留着重试
-	for (const card of Array.from(knowledge.pending)) {
-		if (!pos.has(card) && !(ui.ordering && ui.ordering.contains(card))) {
-			knowledge.pending.delete(card);
-		}
-	}
-	if (!knowledge.view) {
-		knowledge.view = new Array(real.length).fill(null);
-		applyPending(pos);
+	if (useGuestPile() && (!guestPile.ready || guestPile.waitingForOpen)) {
 		return;
 	}
-	const survivors = [];
-	const shifts = new Set();
-	for (let index = 0; index < knowledge.view.length; index++) {
-		const card = knowledge.view[index];
-		if (!card) {
-			continue;
-		}
-		const now = pos.get(card);
-		// 已经离开牌堆的牌直接丢掉，不算乱序
-		if (typeof now !== "number") {
-			continue;
-		}
-		shifts.add(now - index);
-		survivors.push([now, card]);
-	}
-	// 已知牌各自平移的距离不一样，说明牌堆被从中间动过（随机检索、打乱）。
-	// 这时候只知道「这几张牌还在牌堆里」而不知道在哪，按约定全部降级成暗牌。
-	if (shifts.size > 1 && !knowledge.reorder) {
-		if (++knowledge.mismatch >= 2) {
-			knowledge.view = new Array(real.length).fill(null);
-			knowledge.mismatch = 0;
-		}
+	if (knowledge.pendingChoice > 0) {
 		return;
 	}
-	knowledge.mismatch = 0;
-	knowledge.reorder = false;
-	knowledge.view = new Array(real.length).fill(null);
-	for (const [index, card] of survivors) {
-		knowledge.view[index] = card;
-	}
-	applyPending(pos);
-}
-
-// 记下「我刚看到的牌」：还在牌堆里的直接落位，还在处理区的先挂着
-function markKnown(cards) {
-	if (!ui.cardPile || !Array.isArray(cards) || !cards.length) {
+	const guestToken = guestPile.dataRequestToken;
+	if (useGuestPile() && knowledge.remoteWaiting && guestToken <= knowledge.remoteAtRequest) {
 		return;
 	}
 	const real = pileCards();
-	const settled = knowledge.view && knowledge.view.length === real.length;
-	for (const card of cards) {
-		const index = real.indexOf(card);
-		if (index >= 0 && settled) {
-			knowledge.view[index] = card;
-		} else if (index >= 0 || get.position(card, true) === "o") {
-			// 还在牌堆里但认知长度没对齐，或者牌正待在处理区（观星中途），等下一轮落位
-			knowledge.pending.add(card);
+	const keys = real.map(cardKey);
+	const pos = new Map();
+	const currentKeys = new Set();
+	for (let index = 0; index < keys.length; index++) {
+		const key = keys[index];
+		if (!key) {
+			continue;
 		}
+		if (!pos.has(key)) {
+			pos.set(key, index);
+		}
+		currentKeys.add(key);
+	}
+	expireForcePromote();
+	const readyForceKeys = new Set();
+	for (const key of knowledge.forcePromote.keys()) {
+		if (forcePromoteReady(key)) {
+			readyForceKeys.add(key);
+		}
+	}
+	const hadPile = knowledge.lastPileKeys !== null;
+	const lastKeys = knowledge.lastPileKeys || new Set();
+	let oldView = Array.isArray(knowledge.view) ? knowledge.view.slice() : null;
+	const selfAllowed = knowledge.reorder && (!useGuestPile() || knowledge.reorderTokens.some(token => guestToken > token));
+	let remoteApplied = false;
+	let allDark = false;
+	if (knowledge.remoteWaiting) {
+		if (knowledge.remoteAmbiguous) {
+			allDark = true;
+		} else {
+			if (oldView) {
+				const invalid = new Set();
+				for (const range of knowledge.remoteRanges) {
+					if (!range || !range.count) {
+						continue;
+					}
+					const start = range.side === "top" ? 0 : Math.max(0, oldView.length - range.count);
+					const end = range.side === "top" ? Math.min(oldView.length, range.count) : oldView.length;
+					for (let index = start; index < end; index++) {
+						const key = cardKey(oldView[index]);
+						if (key) {
+							invalid.add(key);
+							oldView[index] = null;
+						}
+					}
+				}
+				for (const key of invalid) {
+					knowledge.forcePromote.delete(key);
+					knowledge.sides.delete(key);
+					if (knowledge.known.has(key)) {
+						knowledge.suppressed.add(key);
+					}
+				}
+			}
+			remoteApplied = true;
+		}
+	}
+	let { survivors, shifts } = collectPileSurvivors(oldView, pos, real);
+	const removedKeys = new Set();
+	const addedKeys = new Set();
+	if (hadPile) {
+		for (const key of lastKeys) {
+			if (!currentKeys.has(key)) {
+				removedKeys.add(key);
+			}
+		}
+		for (const key of currentKeys) {
+			if (!lastKeys.has(key)) {
+				addedKeys.add(key);
+			}
+		}
+	}
+	const readyDraws = useGuestPile() ? knowledge.drawSignals.filter(signal => guestToken > signal.atRequest) : knowledge.drawSignals;
+	let drawCount = 0;
+	for (const signal of readyDraws) {
+		drawCount += signal.count;
+	}
+	if (!allDark) {
+		if (remoteApplied) {
+			if (shifts.size > 1) {
+				allDark = true;
+			}
+		} else if (!selfAllowed) {
+			if (shifts.size > 1) {
+				if (removedKeys.size === 0) {
+					const side = findAffectedPileSide(oldView, pos, knowledge.sides);
+					if (side && clearPileSide(oldView, side)) {
+						({ survivors, shifts } = collectPileSurvivors(oldView, pos, real));
+						if (shifts.size > 1) {
+							allDark = true;
+						}
+					} else {
+						allDark = true;
+					}
+				} else {
+					allDark = true;
+				}
+			} else if (removedKeys.size > 0) {
+				if (drawCount !== removedKeys.size) {
+					allDark = true;
+				}
+			} else if (!addedKeys.size && shifts.size === 1 && !shifts.has(0)) {
+				allDark = true;
+			}
+		}
+	}
+	const newView = new Array(real.length).fill(null);
+	if (!allDark) {
+		for (const [index, card] of survivors) {
+			newView[index] = card;
+		}
+	}
+	if (hadPile) {
+		for (const key of lastKeys) {
+			if (!currentKeys.has(key) && knowledge.known.has(key) && !(observable && observable.has(key))) {
+				knowledge.suppressed.add(key);
+			}
+		}
+	}
+	if (allDark) {
+		for (const key of currentKeys) {
+			if (knowledge.known.has(key)) {
+				knowledge.suppressed.add(key);
+			}
+		}
+		if (oldView) {
+			for (const card of oldView) {
+				const key = cardKey(card);
+				if (key && knowledge.known.has(key)) {
+					knowledge.suppressed.add(key);
+				}
+			}
+		}
+		knowledge.forcePromote.clear();
+		knowledge.sides.clear();
+	} else {
+		for (let index = 0; index < real.length; index++) {
+			const key = keys[index];
+			if (!key || newView[index]) {
+				continue;
+			}
+			const forced = forcePromoteReady(key);
+			const entered = hadPile && !lastKeys.has(key);
+			if (forced || (entered && knowledge.known.has(key) && !knowledge.suppressed.has(key))) {
+				newView[index] = real[index];
+			}
+		}
+		for (const key of Array.from(knowledge.forcePromote.keys())) {
+			if (!forcePromoteReady(key)) {
+				continue;
+			}
+			const index = pos.get(key);
+			if (typeof index !== "number") {
+				continue;
+			}
+			if (!newView[index]) {
+				newView[index] = real[index];
+			}
+			if (cardKey(newView[index]) === key) {
+				knowledge.forcePromote.delete(key);
+			}
+		}
+		rebuildPileSides(newView, readyForceKeys);
+	}
+	knowledge.view = newView;
+	knowledge.lastPileKeys = currentKeys;
+	if (useGuestPile()) {
+		knowledge.drawSignals = knowledge.drawSignals.filter(signal => signal.atRequest >= guestToken);
+		knowledge.reorderTokens = knowledge.reorderTokens.filter(token => token >= guestToken);
+		if (!knowledge.reorderTokens.length) {
+			knowledge.reorder = false;
+		}
+	} else {
+		knowledge.drawSignals = [];
+		knowledge.reorder = false;
+		knowledge.reorderTokens = [];
+	}
+	if (knowledge.remoteWaiting) {
+		knowledge.remoteWaiting = false;
+		knowledge.remoteAmbiguous = false;
+		knowledge.remoteRanges = [];
+		knowledge.remoteAtRequest = 0;
+	}
+}
+
+function reconcile() {
+	processPileState(null);
+}
+
+function markKnown(cards, force = true) {
+	if (!enabled) {
+		return;
+	}
+	if (!Array.isArray(cards)) {
+		cards = cards ? [cards] : [];
+	}
+	for (const card of cards) {
+		if (!card) {
+			continue;
+		}
+		rememberKnownCards(extractCards(card), force);
+	}
+	scheduleSync();
+	if (useGuestPile()) {
+		scheduleGuestPileRefresh();
 	}
 }
 
@@ -196,7 +706,6 @@ function handNodes(player) {
 	return list;
 }
 
-// 这张牌现在在哪：手牌（你的 / 他的）、弃牌堆、处理区、装备区、判定区、牌堆、武将牌上、特殊区
 function whereIs(card) {
 	if (!card) {
 		return null;
@@ -208,7 +717,6 @@ function whereIs(card) {
 	return get.position(card, true);
 }
 
-// 「他整只手牌我都看得见」：被你操控，或者带看手牌的技能标签
 function seesWholeHand(player) {
 	if (!game.me || !player || player === game.me) {
 		return false;
@@ -224,7 +732,6 @@ function seesWholeHand(player) {
 	return false;
 }
 
-// 事件里看到的牌先进 pending，等牌真的进他手牌才转正（拿牌动画要 300~500ms，最多等 PENDING_TTL）
 function markHandPending(player, cards) {
 	if (!enabled || !player || player === game.me || !player.playerid || !cards) {
 		return;
@@ -236,11 +743,24 @@ function markHandPending(player, cards) {
 	}
 	const known = handRecords.known.get(player.playerid);
 	const expire = Date.now() + PENDING_TTL;
+	let changed = false;
 	for (const card of cards) {
-		if (!card || get.itemtype(card) !== "card" || (known && known.has(card))) {
+		if (!isCardLike(card)) {
 			continue;
 		}
-		pending.set(card, expire);
+		const key = cardKey(card);
+		if (!key) {
+			continue;
+		}
+		rememberKnownKey(key);
+		changed = true;
+		if (known && known.has(key)) {
+			continue;
+		}
+		pending.set(key, expire);
+	}
+	if (changed) {
+		scheduleSync();
 	}
 }
 
@@ -251,29 +771,22 @@ function resetHandKnowledge() {
 	handSelected = null;
 }
 
-// 手牌页只显示「确认过 + 此刻确实在他手上 + 不在飞」的牌
 function displayKnown(player) {
-	const hand = handNodes(player);
 	const known = handRecords.known.get(player.playerid);
-	const list = [];
-	if (known) {
-		for (const card of known) {
-			if (hand.includes(card) && !card.classList.contains("removing")) {
-				list.push(card);
-			}
-		}
+	if (!known) {
+		return [];
 	}
+	const list = handNodes(player).filter(card => !card.classList.contains("removing") && known.has(cardKey(card)));
 	list.sort((a, b) => lib.sort.card(get.name(a), get.name(b)));
 	return list;
 }
 
-function syncHandCards() {
+function syncHandCards(observable) {
 	if (!enabled || !game.me || !game.players) {
 		return;
 	}
 	const others = otherPlayers();
 	const alive = new Set(others.map(player => player.playerid));
-	// 已经离场的角色，记录直接扔掉
 	for (const pid of Array.from(handRecords.known.keys())) {
 		if (!alive.has(pid)) {
 			handRecords.known.delete(pid);
@@ -281,13 +794,19 @@ function syncHandCards() {
 			handRecords.missing.delete(pid);
 		}
 	}
+	const now = Date.now();
 	for (const player of others) {
 		const pid = player.playerid;
 		if (!pid) {
 			continue;
 		}
-		const hand = handNodes(player);
-		const inHand = new Set(hand);
+		const handByKey = new Map();
+		for (const card of handNodes(player)) {
+			const key = cardKey(card);
+			if (key && !handByKey.has(key)) {
+				handByKey.set(key, card);
+			}
+		}
 		let known = handRecords.known.get(pid);
 		if (!known) {
 			known = new Set();
@@ -295,120 +814,346 @@ function syncHandCards() {
 		}
 		let missing = handRecords.missing.get(pid);
 		if (!missing) {
-			missing = new Set();
+			missing = new Map();
 			handRecords.missing.set(pid, missing);
 		}
-		// 1) 待确认的牌：进了他手牌才转正；一直不进（技能取消/被改目标）就等 TTL 过期后丢掉
 		const pending = handRecords.pending.get(pid);
 		if (pending && pending.size) {
-			const now = Date.now();
-			for (const [card, expire] of Array.from(pending)) {
-				if (inHand.has(card)) {
-					known.add(card);
-					pending.delete(card);
+			for (const [key, expire] of Array.from(pending)) {
+				if (handByKey.has(key)) {
+					known.add(key);
+					rememberKnownKey(key);
+					pending.delete(key);
+					missing.delete(key);
+					if (observable) {
+						observable.add(key);
+					}
 				} else if (now > expire) {
-					pending.delete(card);
+					pending.delete(key);
 				}
 			}
 		}
-		// 2) 明置手牌 / 整只手牌都看得见
 		const whole = seesWholeHand(player);
-		for (const card of hand) {
+		for (const [key, card] of handByKey) {
 			if (whole || get.is.shownCard(card)) {
-				known.add(card);
+				known.add(key);
+				rememberKnownKey(key);
+				missing.delete(key);
+				if (observable) {
+					observable.add(key);
+				}
 			}
 		}
-		// 3) 已记的牌还在不在他手上；不在就看它去了哪
-		let wipe = false;
-		for (const card of Array.from(known)) {
-			if (inHand.has(card)) {
-				missing.delete(card);
+		for (const key of Array.from(known)) {
+			if (handByKey.has(key)) {
+				rememberKnownKey(key);
+				missing.delete(key);
+				if (observable) {
+					observable.add(key);
+				}
 				continue;
 			}
-			const where = whereIs(card);
-			// 走到公开区（弃牌堆/处理区/装备区/判定区）或者被你拿走：属于「知道过程」，只删这一张
-			if (where === "mine" || where === "d" || where === "o" || where === "e" || where === "j") {
-				known.delete(card);
-				missing.delete(card);
-				continue;
-			}
-			if (where == null && !missing.has(card)) {
-				// 正从 DOM 里摘下来的瞬间，给一次轮询宽限
-				missing.add(card);
-				continue;
-			}
-			// 去向不明：整条记录作废，绝不留一张可能错的
-			wipe = true;
-			break;
-		}
-		if (wipe) {
-			known.clear();
-			missing.clear();
-			if (pending) {
-				pending.clear();
+			const expire = missing.get(key);
+			if (typeof expire !== "number") {
+				missing.set(key, now + HAND_MISSING_TTL);
+			} else if (now > expire) {
+				known.delete(key);
+				missing.delete(key);
 			}
 		}
 	}
 }
 
-// ---------- 认知来源 ----------
-// 观星类：顺序是我自己排的，允许直接采信真实位置
+function refreshKnownFromZones(observable, publicKeys) {
+	if (!game.me) {
+		return;
+	}
+	const add = (card, isPublic) => {
+		if (!card) {
+			return;
+		}
+		const key = cardKey(card);
+		if (!key) {
+			return;
+		}
+		rememberKnownKey(key);
+		if (observable) {
+			observable.add(key);
+		}
+		if (isPublic && publicKeys) {
+			publicKeys.add(key);
+		}
+	};
+	if (typeof game.me.getCards === "function") {
+		for (const card of game.me.getCards("h")) {
+			add(card);
+		}
+	} else {
+		for (const card of handNodes(game.me)) {
+			add(card);
+		}
+	}
+	for (const player of livePlayers()) {
+		if (typeof player.getCards !== "function") {
+			continue;
+		}
+		for (const card of player.getCards("ej")) {
+			add(card, true);
+		}
+	}
+	for (const card of getDiscardCards()) {
+		add(card, true);
+	}
+}
+
+function getMoveRows(list) {
+	const rows = [];
+	if (!Array.isArray(list)) {
+		return rows;
+	}
+	for (const item of list) {
+		if (!Array.isArray(item)) {
+			continue;
+		}
+		if (Array.isArray(item[0])) {
+			for (const sub of item) {
+				if (Array.isArray(sub)) {
+					rows.push(sub);
+				}
+			}
+		} else {
+			rows.push(item);
+		}
+	}
+	return rows;
+}
+
+function getPileMoveRanges(list) {
+	const ranges = [];
+	for (const row of getMoveRows(list)) {
+		if (!Array.isArray(row)) {
+			continue;
+		}
+		const label = row[0];
+		if (typeof label !== "string") {
+			continue;
+		}
+		const side = label.includes("牌堆顶") ? "top" : label.includes("牌堆底") ? "bottom" : "";
+		if (!side) {
+			continue;
+		}
+		const count = Array.isArray(row[1]) ? row[1].length : 0;
+		if (count > 0) {
+			ranges.push({ side, count });
+		}
+	}
+	return ranges;
+}
+
+function markActorPileMoves(cards) {
+	const list = extractCards(cards);
+	if (!list.length) {
+		return false;
+	}
+	markSelfPileOp();
+	markKnown(list, true);
+	finishSelfPileOp();
+	return true;
+}
+
+function markChooseToMovePileRows(event) {
+	if (!event || !event.list || !event.result || !Array.isArray(event.result.moved)) {
+		return false;
+	}
+	const rows = getMoveRows(event.list);
+	if (!rows.length) {
+		return false;
+	}
+	const list = [];
+	for (let index = 0; index < rows.length; index++) {
+		const label = rows[index] && rows[index][0];
+		if (typeof label !== "string" || (!label.includes("牌堆顶") && !label.includes("牌堆底"))) {
+			continue;
+		}
+		const moved = event.result.moved[index];
+		if (Array.isArray(moved)) {
+			list.push(...moved);
+		}
+	}
+	if (list.length) {
+		return markActorPileMoves(list);
+	}
+	return false;
+}
+
+function wrapMoveContent(name) {
+	const content = lib.element.content;
+	const origin = content && content[name];
+	if (typeof origin !== "function") {
+		return;
+	}
+	content[name] = async function (event, trigger, player) {
+		const ranges = enabled ? getPileMoveRanges(event && event.list) : [];
+		const active = ranges.length > 0;
+		if (active) {
+			knowledge.pendingChoice++;
+		}
+		let result;
+		try {
+			result = await origin.call(this, event, trigger, player);
+		} finally {
+			if (active) {
+				knowledge.pendingChoice = Math.max(0, knowledge.pendingChoice - 1);
+			}
+		}
+		try {
+			if (enabled) {
+				if (player === game.me) {
+					const marked = markChooseToMovePileRows(event);
+					if (active && event && event.result && event.result.bool && !marked) {
+						markSelfPileOp();
+						finishSelfPileOp();
+					}
+				} else if (active && event && event.result && event.result.bool) {
+					recordRemotePileOp(ranges);
+				}
+			}
+		} catch (e) {}
+		if (active) {
+			scheduleSync();
+		}
+		return result;
+	};
+}
+wrapMoveContent("chooseToMove");
+wrapMoveContent("chooseToMove_new");
+
 const originGuanxing = lib.element.content && lib.element.content.chooseToGuanxing;
 if (typeof originGuanxing === "function") {
 	lib.element.content.chooseToGuanxing = async function (event, trigger, player) {
-		const result = await originGuanxing.call(this, event, trigger, player);
+		const active = enabled && event && event.num > 0;
+		if (active) {
+			knowledge.pendingChoice++;
+		}
+		let result;
 		try {
-			if (player === game.me && event && event.result && Array.isArray(event.result.moved)) {
+			result = await originGuanxing.call(this, event, trigger, player);
+		} finally {
+			if (active) {
+				knowledge.pendingChoice = Math.max(0, knowledge.pendingChoice - 1);
+			}
+		}
+		try {
+			if (enabled && player === game.me && event && event.result && Array.isArray(event.result.moved)) {
 				const [top = [], bottom = []] = event.result.moved;
-				knowledge.reorder = true;
-				markKnown(top.concat(bottom));
+				markActorPileMoves(top.concat(bottom));
 			}
 		} catch (e) {}
+		if (active) {
+			scheduleSync();
+		}
 		return result;
 	};
 }
 
-// 客机兜底：联机时观星的内容在主机跑，客机上真正执行的是选择界面，
-// 所以再从 chooseToMove 里捞一次「牌堆顶/牌堆底」的排序结果（两边都记，内容相同的重复无害）
-const originMove = lib.element.content && lib.element.content.chooseToMove;
-if (typeof originMove === "function") {
-	lib.element.content.chooseToMove = async function (event, trigger, player) {
-		const result = await originMove.call(this, event, trigger, player);
-		try {
-			const list = event && event.list;
-			if (player === game.me && Array.isArray(list) && list[0] && list[0][0] === "牌堆顶" && event.result && Array.isArray(event.result.moved)) {
-				const [top = [], bottom = []] = event.result.moved;
-				knowledge.reorder = true;
-				markKnown(top.concat(bottom));
-			}
-		} catch (e) {}
-		return result;
-	};
-}
-
-// 知情者：核心的观星/七星/五谷等看牌都会走 game.addCardKnower，这里统一接住
 const originKnower = game.addCardKnower;
 if (typeof originKnower === "function") {
 	game.addCardKnower = function (cards, players) {
 		const result = originKnower.call(this, cards, players);
 		try {
-			if (isKnownToMe(players)) {
-				const list = get.itemtype(cards) === "card" ? [cards] : cards;
-				markKnown(list);
-				// 观看手牌 / 知牌类技能：牌当时确实在他手里，才算我真的看到了
+			if (enabled && isKnownToMe(players)) {
+				let list = extractCards(cards);
+				try {
+					const evt = typeof get.event === "function" ? get.event() : null;
+					if (evt) {
+						const hidden = new Set([].concat(evt.hiddencards || [], evt.hiddenCards || []));
+						if (hidden.size) {
+							list = list.filter(card => !hidden.has(card));
+						}
+					}
+				} catch (e) {}
+				if (list.length) {
+					markKnown(list, true);
+					const byOwner = new Map();
+					for (const card of list) {
+						if (!card.parentNode || whereIs(card) !== "otherHand") {
+							continue;
+						}
+						const owner = get.owner(card);
+						if (!owner || owner === game.me) {
+							continue;
+						}
+						if (!byOwner.has(owner)) {
+							byOwner.set(owner, []);
+						}
+						byOwner.get(owner).push(card);
+					}
+					byOwner.forEach((group, owner) => markHandPending(owner, group));
+				}
+			}
+		} catch (e) {}
+		return result;
+	};
+}
+
+const originWash = game.washCard;
+if (typeof originWash === "function") {
+	game.washCard = function () {
+		resetKnowledge();
+		if (useGuestPile()) {
+			scheduleGuestPileRefresh();
+		}
+		return originWash.apply(this, arguments);
+	};
+}
+
+const originShowCards = lib.element.content && lib.element.content.showCards;
+if (typeof originShowCards === "function") {
+	lib.element.content.showCards = async function (event, trigger, player) {
+		const result = await originShowCards.call(this, event, trigger, player);
+		try {
+			if (enabled && event && event.show_map && !event.triggeronly) {
+				const hidden = new Set([].concat(event.hiddencards || [], event.hiddenCards || []));
+				const shown = [];
 				const byOwner = new Map();
-				for (const card of Array.isArray(list) ? list : []) {
-					if (!card || get.itemtype(card) !== "card" || !card.parentNode || whereIs(card) !== "otherHand") {
-						continue;
+				event.show_map.forEach(function (value, owner) {
+					if (!value) {
+						return;
 					}
-					const owner = get.owner(card);
-					if (!owner || owner === game.me) {
-						continue;
+					if (owner && typeof owner !== "string" && owner.playerid) {
+						for (const field of ["hs", "es", "js", "xs", "ss"]) {
+							const list = value[field];
+							if (!Array.isArray(list)) {
+								continue;
+							}
+							for (const card of list) {
+								if (card && !hidden.has(card)) {
+									shown.push(card);
+								}
+							}
+						}
+						if (owner !== game.me && Array.isArray(value.hs)) {
+							const list = value.hs.filter(card => card && !hidden.has(card));
+							if (list.length) {
+								byOwner.set(owner, list);
+							}
+						}
+					} else {
+						for (const field of ["cardPile", "discardPile", "ordering", "special", "noPosition"]) {
+							const list = value[field];
+							if (!Array.isArray(list)) {
+								continue;
+							}
+							for (const card of list) {
+								if (card && !hidden.has(card)) {
+									shown.push(card);
+								}
+							}
+						}
 					}
-					if (!byOwner.has(owner)) {
-						byOwner.set(owner, []);
-					}
-					byOwner.get(owner).push(card);
+				});
+				if (shown.length) {
+					markKnown(shown, true);
 				}
 				byOwner.forEach((group, owner) => markHandPending(owner, group));
 			}
@@ -417,44 +1162,6 @@ if (typeof originKnower === "function") {
 	};
 }
 
-// 洗牌：牌堆顺序彻底未知，认知全部作废
-const originWash = game.washCard;
-if (typeof originWash === "function") {
-	game.washCard = function () {
-		resetKnowledge();
-		return originWash.apply(this, arguments);
-	};
-}
-
-// 展示 / 亮出：show_map 里 hs 就是「该角色手牌中被展示的牌」，
-// triggeronly（只触发时机、没有真的展示）和隐藏牌都排除
-const originShowCards = lib.element.content && lib.element.content.showCards;
-if (typeof originShowCards === "function") {
-	lib.element.content.showCards = async function (event, trigger, player) {
-		const result = await originShowCards.call(this, event, trigger, player);
-		try {
-			if (enabled && event && event.show_map && !event.triggeronly) {
-				const hidden = new Set([].concat(event.hiddencards || [], event.hiddenCards || []));
-				event.show_map.forEach(function (value, owner) {
-					if (!value || !value.hs || !value.hs.length || !owner || typeof owner === "string" || !owner.playerid || owner === game.me) {
-						return;
-					}
-					markHandPending(
-						owner,
-						value.hs.filter(card => !hidden.has(card))
-					);
-				});
-			}
-		} catch (e) {}
-		return result;
-	};
-}
-
-// 他拿牌：只记「屏幕上看得见」的——公开动画（gain2 / draw2 / give），
-// 或者牌本来就在处理区 / 装备区 / 判定区这种人人可见的区域。
-// 奸雄拿处理区的伤害牌、流转拿弃牌堆的牌都是 gain2，所以都记得住；
-// 从你手里出去的牌（别人顺走 / 你交给别人）单机下也会把牌名写进 log，同样记；
-// 只有「别人↔别人」之间、或联机下只显示牌背的拿牌，看不见是哪张，不记。
 const VISIBLE_GAIN = ["gain2", "draw2", "give"];
 const originGain = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.gain;
 if (typeof originGain === "function") {
@@ -469,15 +1176,12 @@ if (typeof originGain === "function") {
 						continue;
 					}
 					if (!card.parentNode) {
-						// 刚从牌堆里拿出来（明牌摸牌）
 						if (visible) {
 							list.push(card);
 						}
 						continue;
 					}
 					const where = whereIs(card);
-					// 从你手里出去的牌：联机以外，核心会保留牌对象并写 log（$giveAuto 只在联机下变成「张数」），
-					// 所以「别人顺走你的手牌」「你交给别人的牌」都看得见
 					const fromMine = where === "mine" && !_status.connectMode;
 					if (visible || fromMine || where === "o" || where === "e" || where === "j") {
 						list.push(card);
@@ -492,55 +1196,310 @@ if (typeof originGain === "function") {
 	};
 }
 
-// ---------- 取数 ----------
+// 普通摸牌的 $draw 广播；只记数量，用于区分摸牌与技能拿牌。
+const originDraw = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$draw;
+if (typeof originDraw === "function") {
+	lib.element.Player.prototype.$draw = function (num) {
+		const result = originDraw.apply(this, arguments);
+		try {
+			if (enabled) {
+				let count = 0;
+				if (typeof num === "number") {
+					count = num;
+				} else if (Array.isArray(num)) {
+					count = num.length;
+				} else if (num && Array.isArray(num.cards)) {
+					count = num.cards.length;
+				} else if (num && get.itemtype(num) === "card") {
+					count = 1;
+				}
+				if (count > 0) {
+					noteDrawSignal(count);
+					scheduleSync();
+					if (useGuestPile()) {
+						scheduleGuestPileRefresh();
+					}
+				}
+			}
+		} catch (e) {}
+		return result;
+	};
+}
+
+// 公开使用牌：核心 useCard 的动画广播会在本机调用 game.playCardAudio(card, player)；
+// 它不会把我们的包装函数序列化给客机，因此主机/客机都能安全挂。
+const originCardAudio = game.playCardAudio;
+if (typeof originCardAudio === "function") {
+	game.playCardAudio = function (card) {
+		const result = originCardAudio.apply(this, arguments);
+		try {
+			if (enabled) {
+				const list = extractCards(card);
+				if (list.length) {
+					rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
+					scheduleSync();
+				}
+			}
+		} catch (e) {}
+		if (useGuestPile()) {
+			scheduleGuestPileRefresh();
+		}
+		return result;
+	};
+}
+
+// 公开抛牌：$throw 的数组与单张都会在所有端展示（四论从手牌置堆也走单张），infohidden 占位牌不记。
+const originThrow = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$throw;
+if (typeof originThrow === "function") {
+	lib.element.Player.prototype.$throw = function (card) {
+		const result = originThrow.apply(this, arguments);
+		try {
+			if (enabled) {
+				const list = extractVisibleCards(card);
+				if (list.length) {
+					rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
+					scheduleSync();
+					if (useGuestPile()) {
+						if (!Array.isArray(card) && this === game.me) {
+							requestGuestPile("self-throw", true);
+						} else {
+							scheduleGuestPileRefresh();
+						}
+					}
+				}
+			}
+		} catch (e) {}
+		return result;
+	};
+}
+
+// 亮出/判定/展示也会调用 $throwordered（内联广播调用，可安全包装）；同样过滤 infohidden。
+const originThrowOrdered = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$throwordered;
+if (typeof originThrowOrdered === "function") {
+	lib.element.Player.prototype.$throwordered = function (card) {
+		const result = originThrowOrdered.apply(this, arguments);
+		try {
+			if (enabled) {
+				const list = extractVisibleCards(card);
+				if (list.length) {
+					rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
+					scheduleSync();
+					if (useGuestPile()) {
+						scheduleGuestPileRefresh();
+					}
+				}
+			}
+		} catch (e) {}
+		return result;
+	};
+}
+
+function handleShownCards(cards) {
+	const list = uniqueCards(cards);
+	if (!list.length) {
+		return;
+	}
+	markKnown(list, true);
+	const byOwner = new Map();
+	for (const card of list) {
+		if (!card.parentNode || whereIs(card) !== "otherHand") {
+			continue;
+		}
+		const owner = get.owner(card);
+		if (!owner || owner === game.me) {
+			continue;
+		}
+		if (!byOwner.has(owner)) {
+			byOwner.set(owner, []);
+		}
+		byOwner.get(owner).push(card);
+	}
+	byOwner.forEach((group, owner) => markHandPending(owner, group));
+	scheduleSync();
+}
+
+function handleShownCardsFromDialog(dialog, cards) {
+	const list = uniqueCards(cards);
+	if (!list.length) {
+		return;
+	}
+	const visible = [];
+	if (dialog && Array.isArray(dialog.buttons)) {
+		const buttonByKey = new Map();
+		for (const button of dialog.buttons) {
+			if (!button || !button.link) {
+				continue;
+			}
+			const key = cardKey(button.link);
+			if (key && !buttonByKey.has(key)) {
+				buttonByKey.set(key, button);
+			}
+		}
+		for (const card of list) {
+			const button = buttonByKey.get(cardKey(card));
+			if (button && button.innerHTML && button.innerHTML.trim()) {
+				visible.push(card);
+			}
+		}
+	}
+	if (!visible.length) {
+		return;
+	}
+	handleShownCards(visible);
+}
+
+const originDialog = ui.create.dialog;
+if (typeof originDialog === "function") {
+	ui.create.dialog = function () {
+		const args = Array.from(arguments);
+		const dialog = originDialog.apply(this, arguments);
+		try {
+			if (enabled && useGuestPile()) {
+				const cards = extractCards(args);
+				if (cards.length) {
+					setTimeout(function () {
+						try {
+							if (!dialog || dialog.videoId == null) {
+								return;
+							}
+							handleShownCardsFromDialog(dialog, cards);
+						} catch (e) {}
+					}, 60);
+				}
+			}
+		} catch (e) {}
+		return dialog;
+	};
+}
+
+const originGain2 = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$gain2;
+if (typeof originGain2 === "function") {
+	lib.element.Player.prototype.$gain2 = function (cards) {
+		const result = originGain2.apply(this, arguments);
+		try {
+			if (enabled) {
+				const list = extractCards(cards);
+				if (list.length) {
+					if (this !== game.me) {
+						markHandPending(this, list);
+					} else {
+						rememberKnownCards(list);
+						scheduleSync();
+					}
+					if (useGuestPile()) {
+						scheduleGuestPileRefresh();
+					}
+				}
+			}
+		} catch (e) {}
+		return result;
+	};
+}
+
+const originGive = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$give;
+if (typeof originGive === "function") {
+	lib.element.Player.prototype.$give = function (card, target) {
+		const result = originGive.apply(this, arguments);
+		try {
+			if (enabled) {
+				const list = extractCards(card);
+				if (list.length) {
+					if (target && target.playerid && target !== game.me) {
+						markHandPending(target, list);
+					} else {
+						rememberKnownCards(list);
+						scheduleSync();
+					}
+					if (useGuestPile()) {
+						scheduleGuestPileRefresh();
+					}
+				}
+			}
+		} catch (e) {}
+		return result;
+	};
+}
+
+const originLog = game.log;
+if (typeof originLog === "function") {
+	game.log = function () {
+		const result = originLog.apply(this, arguments);
+		if (useGuestPile()) {
+			scheduleGuestPileRefresh();
+		}
+		return result;
+	};
+}
+
 function livePlayers() {
 	return (game.players || []).filter(player => player && !player.removed);
 }
 
-// 暗牌（口径 Y）：按位置算——弃牌堆、装备区、判定区、明置牌、我的手牌扣掉，
-// 剩下的（牌堆 + 别人手牌）就是「我不知道具体在哪」的牌
 function getDarkCards() {
-	if (!ui.cardPile) {
+	if (!useGuestPile() && !ui.cardPile) {
 		return [];
 	}
-	const pool = Array.from(ui.cardPile.childNodes);
-	const known = new Set();
-	if (ui.discardPile) {
-		for (const card of ui.discardPile.childNodes) {
-			known.add(card);
+	const pool = [];
+	const seen = new Set();
+	const push = card => {
+		if (!card) {
+			return;
 		}
+		const key = cardKey(card);
+		if (key) {
+			if (seen.has(key)) {
+				return;
+			}
+			seen.add(key);
+		}
+		pool.push(card);
+	};
+	for (const card of pileCards()) {
+		push(card);
+	}
+	const known = new Set();
+	const markKnownKey = card => {
+		const key = cardKey(card);
+		if (key) {
+			known.add(key);
+		}
+	};
+	for (const card of getDiscardCards()) {
+		markKnownKey(card);
 	}
 	for (const player of livePlayers()) {
-		player.getCards("ej").forEach(card => known.add(card));
+		if (typeof player.getCards !== "function") {
+			continue;
+		}
+		player.getCards("ej").forEach(markKnownKey);
 		const hands = player.getCards("h");
 		if (player === game.me) {
-			hands.forEach(card => known.add(card));
+			hands.forEach(markKnownKey);
 		} else {
 			for (const card of hands) {
-				pool.push(card);
-				// 明置手牌是公开信息
+				push(card);
 				if (get.is.shownCard(card)) {
-					known.add(card);
+					markKnownKey(card);
 				}
 			}
 		}
 	}
-	return pool.filter(card => !known.has(card));
+	return pool.filter(card => !known.has(cardKey(card)));
 }
 
 function getDiscardCards() {
+	if (useGuestPile()) {
+		return guestPile.discard;
+	}
 	return ui.discardPile ? Array.from(ui.discardPile.childNodes) : [];
 }
 
-// ---------- 渲染 ----------
 function paintColor(str) {
 	const red = `[${get.translation("diamond")}${get.translation("heart")}]`;
 	const black = `[${get.translation("club")}${get.translation("spade")}]`;
 	return str.replace(new RegExp(red, "g"), '<span style="color:red">$&</span>').replace(new RegExp(black, "g"), '<span style="color:black">$&</span>');
 }
 
-// 空栏位也要画出来：弃牌堆里没有锦囊牌时，「锦囊(0)」这一栏照样占位，
-// 免得每次开面板列的多少都在变
 function createColumn(container, title, entries, showTip) {
 	const column = ui.create.div(".columnContainer", container);
 	const total = entries.reduce((sum, item) => sum + item[1].length, 0);
@@ -590,14 +1549,12 @@ function renderStats(container, cards, showTip) {
 			suitEntries.push([suit, list]);
 		}
 	}
-	// ♠2-9 是判定、观星时最常单独数的档位
 	const spade29 = cards.filter(card => get.suit(card) === "spade" && get.number(card) >= 2 && get.number(card) <= 9);
 	if (spade29.length) {
 		suitEntries.push(["♠2-9", spade29]);
 	}
 	createColumn(container, "花色", suitEntries, showTip);
 	const order = ["basic", "trick", "equip", "delay", "jiqi", "spell", "zhenfa", "food", "jiguan", "land"];
-	// 四种基本类型固定占位，扩展牌的类型有才加
 	const types = [...new Set(["basic", "trick", "equip", "delay", ...cards.map(card => get.type(card))])];
 	types.sort((a, b) => {
 		const ai = order.indexOf(a), bi = order.indexOf(b);
@@ -611,7 +1568,6 @@ function renderStats(container, cards, showTip) {
 		for (const name of names) {
 			const group = list.filter(card => get.name(card) === name);
 			entries.push([name, group]);
-			// 杀再按颜色、属性细分，和本体记牌器的口径一致
 			if (name === "sha") {
 				for (const color of ["red", "black"]) {
 					const subset = group.filter(card => get.color(card) === color);
@@ -635,9 +1591,6 @@ function renderStats(container, cards, showTip) {
 
 const NUM_CN = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 
-// 一张牌画成一个三行的小牌：第几张 / 花色点数 / 牌名；没看到的位置只显示「暗牌」
-// blank 为 true 时，空位只留框和标签、不写字（本回合弃牌堆用），
-// 否则写「暗牌」（观星牌堆用）
 function createSlot(parent, label, card, blank, hideHead) {
 	const slot = ui.create.div(".xzm-slot", parent);
 	slot.style.cssText = "display:flex;flex-direction:column;min-width:0;border:1px solid #b9a98f;border-radius:3px;background:#efe6d6;overflow:hidden;font-size:0.85em;color:#2b241f;text-shadow:none;";
@@ -661,33 +1614,36 @@ function createSlot(parent, label, card, blank, hideHead) {
 	name.style.cssText = "display:block;text-align:center;padding:1px 0 4px;border-top:1px dashed #c9bda8;";
 }
 
-// 换回合时重置「本回合弃牌」的基准：快照里已有的牌都算上一回合的
 function syncTurn() {
 	const number = game.phaseNumber;
 	if (number === turnPhaseNumber) {
 		return;
 	}
 	turnPhaseNumber = number;
-	turnStartDiscards = new Set(getDiscardCards());
+	if (useGuestPile()) {
+		guestTurnSnapshotPending = true;
+		guestTurnSnapshotRequestFrom = guestPile.requestToken;
+		requestGuestPile("turn", true);
+	} else {
+		turnStartDiscards = new Set(getDiscardCards().map(cardKey));
+	}
 }
 
-// 本回合进入弃牌堆的牌里，最近的几张。
-// 直接比对弃牌堆内容：被技能拿走的牌自然消失，
-// 回合开始时已经在堆里的牌被记进快照，不算本回合的。
 function getRecentDiscards() {
 	syncTurn();
+	if (useGuestPile() && guestTurnSnapshotPending) {
+		return [];
+	}
 	const pile = getDiscardCards();
-	const current = new Set(pile);
+	const current = new Set(pile.map(cardKey));
 	if (turnStartDiscards) {
-		// 快照里的牌如果已经离开弃牌堆，就把它从快照里删掉，
-		// 这样它之后被重新弃置时还能算作本回合的新牌
-		for (const card of Array.from(turnStartDiscards)) {
-			if (!current.has(card)) {
-				turnStartDiscards.delete(card);
+		for (const key of Array.from(turnStartDiscards)) {
+			if (!current.has(key)) {
+				turnStartDiscards.delete(key);
 			}
 		}
 	}
-	const fresh = turnStartDiscards ? pile.filter(card => !turnStartDiscards.has(card)) : pile;
+	const fresh = turnStartDiscards ? pile.filter(card => !turnStartDiscards.has(cardKey(card))) : pile;
 	return fresh.slice(-RECENT_LIMIT).reverse();
 }
 
@@ -700,34 +1656,32 @@ function renderRecentDiscards(container) {
 	const title = ui.create.div(".xzm-recent-title", block);
 	title.textContent = "本回合进入弃牌堆（新 → 旧）";
 	title.style.cssText = "display:block;color:#fff5f5;font-size:1.05em;margin:2px 0 6px;border-bottom:1px solid #594d41;padding-bottom:3px;";
+	if (useGuestPile() && guestTurnSnapshotPending) {
+		const hint = ui.create.div(".xzm-hint", block);
+		hint.textContent = "正在同步本回合弃牌…";
+		hint.style.cssText = "display:block;color:#c9bda8;font-size:0.95em;padding:6px 2px;";
+		return;
+	}
 	const list = ui.create.div(".xzm-recent-list", block);
-	// 一行五张、平分整行宽度
 	list.style.setProperty("display", "grid", "important");
 	list.style.setProperty("grid-template-columns", "repeat(5, 1fr)", "important");
 	list.style.setProperty("gap", "6px", "important");
 	list.style.setProperty("width", "100%", "important");
-	// 一行最多五张、单张不超过 SLOT_MAX，超了整体居中
-	list.style.setProperty("max-width", `${SLOT_MAX * 5 + 6 * 4}px`, "important");
+	list.style.setProperty("max-width", SLOT_MAX * 5 + 6 * 4 + "px", "important");
 	list.style.setProperty("margin", "0 auto", "important");
-	// 固定五格：本回合没弃牌（或不足 5 张）时空位只留框和「第X张」，
-	// 不画花色点数牌名，免得像"这五张还不知道是什么"
 	for (let index = 0; index < RECENT_LIMIT; index++) {
-		createSlot(list, `第${NUM_CN[index]}张`, recent[index] || null, true);
+		createSlot(list, "第" + NUM_CN[index] + "张", recent[index] || null, true);
 	}
 }
 
 function renderDeck(container) {
-	reconcile();
 	const real = pileCards();
 	const total = real.length;
 	const view = knowledge.view || [];
-	// 认知长度和真实牌堆对不上说明牌堆还在动（观星的牌在 处理区、正在插入等），
-	// 这时候一律显示暗牌，宁可少看见也不显示错的
 	const settled = view.length === total;
 	const at = index => (settled && index >= 0 && index < view.length ? view[index] : null);
 	const makeBox = (name, slots) => {
 		const box = ui.create.div(".xzm-deck-box", container);
-		// 皮肤里常有 div { display:inline-block } 之类的通配规则，结构样式的关键几项一律 !important
 		box.style.setProperty("display", "block", "important");
 		box.style.setProperty("width", "100%", "important");
 		box.style.setProperty("margin-bottom", "10px", "important");
@@ -735,7 +1689,6 @@ function renderDeck(container) {
 		title.textContent = name;
 		title.style.cssText = "display:block;color:#fff5f5;font-size:1.05em;margin:2px 0 6px;border-bottom:1px solid #594d41;padding-bottom:3px;";
 		const list = ui.create.div(".xzm-deck-list", box);
-		// 一行五张、平分整行宽度（10 张就是两行）
 		list.style.setProperty("display", "grid", "important");
 		list.style.setProperty("grid-template-columns", "repeat(5, 1fr)", "important");
 		list.style.setProperty("gap", "6px", "important");
@@ -817,37 +1770,49 @@ function renderHandContent(container) {
 function handSignature() {
 	const parts = [handSelected == null ? "-" : handSelected];
 	for (const player of otherPlayers()) {
-		parts.push([player.playerid, handNodes(player).length, displayKnown(player).map(card => card.cardid).join(".")].join(":"));
+		parts.push([player.playerid, handNodes(player).length, displayKnown(player).map(card => cardKey(card)).join(".")].join(":"));
 	}
 	return parts.join(",");
 }
 
-// 面板内容没变就不重绘，免得每半秒打断一次鼠标悬停
 function signature() {
-	const view = knowledge.view || [];
-	let known = 0;
-	for (const card of view) {
-		if (card) {
-			known++;
-		}
+	if (useGuestPile() && guestPile.waitingForOpen && tab !== "hand") {
+		return "waiting|" + tab + "|" + (guestPile.lastError ? "err" : "");
 	}
-	const discard = getDiscardCards();
-	const recent = getRecentDiscards()
-		.map(card => `${get.suit(card)}${get.number(card)}${get.name(card)}`)
-		.join(",");
-	const parts = [tab, pileCards().length, known, discard.length, getDarkCards().length, turnPhaseNumber, recent];
+	if (tab === "pile") {
+		const real = pileCards();
+		const total = real.length;
+		const view = knowledge.view || [];
+		const settled = view.length === total;
+		const parts = ["pile", total, settled ? "1" : "0"];
+		const limit = Math.min(SLOT_LIMIT, total);
+		for (let index = 0; index < limit; index++) {
+			parts.push(settled ? cardKey(view[index]) || "" : "");
+		}
+		for (let index = 0; index < limit; index++) {
+			parts.push(settled ? cardKey(view[total - 1 - index]) || "" : "");
+		}
+		return parts.join("|");
+	}
 	if (tab === "hand") {
-		parts.push(handSignature());
+		return ["hand", handSignature()].join("|");
+	}
+	const cards = tab === "dark" ? getDarkCards() : getDiscardCards();
+	const keys = cards.map(card => cardKey(card) || "?").sort();
+	const parts = [tab, keys.join(",")];
+	if (tab === "discard") {
+		parts.push(turnPhaseNumber);
+		parts.push(useGuestPile() && guestTurnSnapshotPending ? "pending" : "ready");
+		parts.push(getRecentDiscards().map(card => cardKey(card) || "?").join(","));
 	}
 	return parts.join("|");
 }
 
-function renderPanel() {
+function renderPanel(precomputedSig) {
 	if (!popup) {
 		return;
 	}
-	lastRender = Date.now();
-	lastSig = signature();
+	lastSig = typeof precomputedSig === "string" ? precomputedSig : signature();
 	for (const node of tabNodes) {
 		const active = node.dataset.tab === tab;
 		node.style.background = active ? "#d5c2b3" : "#594d41";
@@ -859,8 +1824,15 @@ function renderPanel() {
 		return;
 	}
 	content.innerHTML = "";
-	// 牌堆页要纵向排，统计页要横向排。用 !important 压住本体的 .contentContainer，
-	// 普通行内样式在某些皮肤下面会被抢掉
+	if (useGuestPile() && guestPile.waitingForOpen && tab !== "hand") {
+		content.classList.remove("xzm-pile");
+		content.style.setProperty("display", "block", "important");
+		content.style.setProperty("overflow", "auto", "important");
+		const tip = ui.create.div(".xzm-hint", content);
+		tip.textContent = guestPile.lastError ? "牌堆数据同步失败，正在重试…" : "正在同步牌堆数据…";
+		tip.style.cssText = "display:block;color:#c9bda8;font-size:0.95em;padding:12px 4px;";
+		return;
+	}
 	const tall = tab === "pile" || tab === "hand";
 	content.style.setProperty("display", tall ? "block" : "flex", "important");
 	content.style.setProperty("overflow", tall ? "auto" : "visible", "important");
@@ -875,7 +1847,6 @@ function renderPanel() {
 	}
 	const cards = tab === "dark" ? getDarkCards() : getDiscardCards();
 	if (tab === "discard") {
-		// 弃牌堆页上下两块：先「最近进入弃牌堆」，再是原来的统计列
 		content.style.setProperty("display", "block", "important");
 		content.style.setProperty("overflow", "auto", "important");
 		renderRecentDiscards(content);
@@ -889,8 +1860,6 @@ function renderPanel() {
 	renderStats(content, cards, false);
 }
 
-// 页签用原生 DOM + 行内样式画，不吃本体/皮肤的 .title 样式，
-// 免得哪天 .title 被改得认不出来，页签就跟着消失或者挤到一起
 function createTab(head, key, name) {
 	const node = document.createElement("div");
 	node.className = "xzm-tab";
@@ -903,6 +1872,9 @@ function createTab(head, key, name) {
 		}
 		tab = key;
 		renderPanel();
+		if (useGuestPile() && !guestPile.waitingForOpen) {
+			requestGuestPile("tab");
+		}
 	});
 	node.addEventListener("mouseenter", function () {
 		if (tab !== key) {
@@ -918,8 +1890,6 @@ function createTab(head, key, name) {
 	return node;
 }
 
-// 页签不用 flex 排，量出宽度后按「以中线为基准」的点位摆绝对位置，
-// 免得某个样式把 flex 吃掉之后三个页签叠在一起
 function layoutTabs() {
 	if (!tabHead || !tabNodes.length) {
 		return;
@@ -938,11 +1908,26 @@ function openPanel() {
 	if (!_status.gameStarted) {
 		return;
 	}
+	if (enabled) {
+		if (useGuestPile()) {
+			guestPile.waitingForOpen = true;
+			guestPile.openRequestToken = guestPile.requestToken;
+			guestPile.lastError = null;
+			knowledge.forceWatchAt = 0;
+		}
+		try {
+			syncNow();
+		} catch (e) {}
+	}
 	game.pause2();
 	popup = ui.create.div(".popupContainer.deckMonitor.xzm-dm", ui.window, function () {
 		if (popup === this) {
 			popup = null;
 			tabNodes = [];
+			if (useGuestPile()) {
+				guestPile.waitingForOpen = false;
+				knowledge.forceWatchAt = 0;
+			}
 		}
 		this.delete(400);
 		game.resume2();
@@ -963,9 +1948,11 @@ function openPanel() {
 	layoutTabs();
 	ui.create.div(".contentContainer.xzm-content", box);
 	renderPanel();
+	if (enabled && useGuestPile()) {
+		requestGuestPile("open", true);
+	}
 }
 
-// ---------- 入口 ----------
 function loadCss() {
 	if (cssLoaded) {
 		return;
@@ -976,12 +1963,11 @@ function loadCss() {
 
 function syncButton() {
 	if (!enabled) {
-		if (button) {
+		if (button && button.style.display !== "none") {
 			button.style.display = "none";
 		}
 		return;
 	}
-	// 配置默认关，CSS 等真正启用时再加载，避免每次启动都读一个用不到的文件
 	loadCss();
 	if (!ui.system2) {
 		return;
@@ -989,15 +1975,372 @@ function syncButton() {
 	if (!button || !button.parentNode || button.parentNode !== ui.system2) {
 		button = ui.create.system("记牌器", openPanel, true, true);
 	}
-	button.style.display = "";
-	// 扩展启用时顶掉本体记牌器（本体实现和配置项都不动，只是不显示）
-	if (ui.deckMonitor) {
+	if (button.style.display !== "") {
+		button.style.display = "";
+	}
+	if (ui.deckMonitor && ui.deckMonitor.style.display !== "none") {
 		ui.deckMonitor.style.display = "none";
 	}
 }
 
+function normalizeMirrorCard(raw) {
+	if (!raw) {
+		return null;
+	}
+	if (typeof raw === "string") {
+		const local = lib.cardOL && lib.cardOL[raw];
+		return local || null;
+	}
+	if (typeof raw !== "object") {
+		return null;
+	}
+	if (typeof raw.name !== "string" && typeof raw.suit !== "string") {
+		return null;
+	}
+	const card = {
+		cardid: raw.cardid,
+		suit: raw.suit,
+		number: raw.number,
+		name: raw.name,
+		nature: raw.nature,
+	};
+	if (raw.viewAs !== undefined) {
+		card.viewAs = raw.viewAs;
+	}
+	return card;
+}
+
+function normalizeMirrorList(list) {
+	if (!Array.isArray(list)) {
+		return [];
+	}
+	const out = [];
+	for (const raw of list) {
+		const card = normalizeMirrorCard(raw);
+		if (card) {
+			out.push(card);
+		}
+	}
+	return out;
+}
+
+function decodeCardPileMessage(rawData) {
+	let data = rawData;
+	if (data && typeof data === "object" && typeof data.data === "string") {
+		data = data.data;
+	}
+	if (typeof data !== "string") {
+		return null;
+	}
+	let outer;
+	try {
+		outer = JSON.parse(data);
+	} catch (e) {
+		return null;
+	}
+	if (Array.isArray(outer) && outer.length) {
+		let first = outer[0];
+		if (typeof first === "string") {
+			try {
+				first = JSON.parse(first);
+			} catch (e) {
+				return null;
+			}
+		}
+		if (first && first.type === "cardPile") {
+			return first;
+		}
+	}
+	if (outer && outer.type === "cardPile") {
+		return outer;
+	}
+	return null;
+}
+
+function applyGuestPileData(data, requestToken) {
+	if (!data || typeof data !== "object") {
+		return;
+	}
+	const draw = normalizeMirrorList(data.drawPile);
+	const discard = normalizeMirrorList(data.discardPile);
+	if ((Array.isArray(data.drawPile) && data.drawPile.length && !draw.length) || (Array.isArray(data.discardPile) && data.discardPile.length && !discard.length)) {
+		if (!guestPile.warnedDecode) {
+			guestPile.warnedDecode = true;
+			console.warn("星之梦记牌器：cardPile 返回的牌数据无法解析，客机牌堆镜像可能为空", data);
+		}
+	}
+	guestPile.draw = draw;
+	guestPile.discard = discard;
+	guestPile.ready = true;
+	guestPile.dataRequestToken = requestToken || guestPile.requestToken;
+	guestPile.lastError = null;
+	if (guestPile.waitingForOpen && guestPile.dataRequestToken > guestPile.openRequestToken) {
+		guestPile.waitingForOpen = false;
+	}
+	if (guestTurnSnapshotPending && guestPile.dataRequestToken > guestTurnSnapshotRequestFrom) {
+		turnStartDiscards = new Set(discard.map(cardKey));
+		guestTurnSnapshotPending = false;
+	}
+	for (const card of discard) {
+		rememberKnownCard(card);
+	}
+	scheduleSync(0);
+}
+
+function requestGuestPile(reason, critical = false) {
+	if (!useGuestPile() || !guestSocketReady()) {
+		return false;
+	}
+	if (guestPile.pending) {
+		guestPile.queued = true;
+		guestPile.queuedCritical = guestPile.queuedCritical || critical;
+		return false;
+	}
+	const ws = game.ws;
+	const token = ++guestPile.requestToken;
+	guestPile.pending = true;
+	guestPile.lastRequest = Date.now();
+	let timeout = null;
+	const listener = function (event) {
+		try {
+			const payload = decodeCardPileMessage(event && event.data);
+			if (!payload || !payload.data) {
+				return;
+			}
+			finish(true, payload.data, token);
+		} catch (e) {}
+	};
+	const finish = function (ok, data, requestToken) {
+		if (!guestPile.pending || guestPile.requestToken !== token) {
+			return;
+		}
+		guestPile.pending = false;
+		if (timeout) {
+			clearTimeout(timeout);
+			timeout = null;
+		}
+		if (guestPile.listener && guestPile.listenerWs) {
+			try {
+				guestPile.listenerWs.removeEventListener("message", guestPile.listener);
+			} catch (e) {}
+		}
+		guestPile.listener = null;
+		guestPile.listenerWs = null;
+		if (ok) {
+			applyGuestPileData(data, requestToken);
+		} else {
+			guestPile.lastError = reason || "request failed";
+		}
+		if (guestPile.queued) {
+			const queuedCritical = guestPile.queuedCritical;
+			guestPile.queued = false;
+			guestPile.queuedCritical = false;
+			if (queuedCritical) {
+				requestGuestPile("queued", true);
+			} else {
+				scheduleGuestPileRefresh();
+			}
+		}
+	};
+	guestPile.listener = listener;
+	guestPile.listenerWs = ws;
+	try {
+		ws.addEventListener("message", listener);
+	} catch (e) {
+		finish(false);
+		return false;
+	}
+	timeout = setTimeout(function () {
+		finish(false);
+	}, GUEST_REQUEST_TIMEOUT);
+	try {
+		ws.send(JSON.stringify(["cardPile"]));
+	} catch (e) {
+		finish(false);
+		return false;
+	}
+	return true;
+}
+
+function scheduleGuestPileRefresh() {
+	if (!useGuestPile() || guestRefreshTimer) {
+		return;
+	}
+	// 面板关闭时不在后台拉取全量镜像；打开时事件立即排队（同 tick 合并）
+	if (!popup) {
+		return;
+	}
+	guestRefreshTimer = setTimeout(function () {
+		guestRefreshTimer = null;
+		if (!enabled || !popup) {
+			return;
+		}
+		requestGuestPile("scheduled");
+	}, 0);
+}
+
+function resetGuestPile() {
+	guestPile.requestToken++;
+	guestPile.pending = false;
+	guestPile.queued = false;
+	guestPile.queuedCritical = false;
+	guestPile.waitingForOpen = false;
+	guestPile.openRequestToken = 0;
+	guestTurnSnapshotPending = false;
+	guestTurnSnapshotRequestFrom = 0;
+	if (guestRefreshTimer) {
+		clearTimeout(guestRefreshTimer);
+		guestRefreshTimer = null;
+	}
+	if (guestPile.listener && guestPile.listenerWs) {
+		try {
+			guestPile.listenerWs.removeEventListener("message", guestPile.listener);
+		} catch (e) {}
+	}
+	guestPile.listener = null;
+	guestPile.listenerWs = null;
+	guestPile.draw = [];
+	guestPile.discard = [];
+	guestPile.ready = false;
+	guestPile.lastRequest = 0;
+	guestPile.dataRequestToken = 0;
+	guestPile.lastError = null;
+}
+
+function maybeRender() {
+	if (!popup) {
+		return;
+	}
+	try {
+		const sig = signature();
+		if (sig !== lastSig) {
+			renderPanel(sig);
+		}
+	} catch (e) {}
+}
+
+function scheduleSync(delay = 40) {
+	if (!enabled || !ui.arena || !_status.gameStarted || syncTimer) {
+		return;
+	}
+	syncTimer = setTimeout(function () {
+		syncTimer = null;
+		try {
+			syncNow();
+		} catch (e) {}
+	}, Math.max(0, typeof delay === "number" ? delay : 0));
+}
+
+function syncNow() {
+	if (!ui.arena || !_status.gameStarted) {
+		return;
+	}
+	lastFullSync = Date.now();
+	if (!enabled) {
+		return;
+	}
+	const observable = new Set();
+	const publicKeys = new Set();
+	syncTurn();
+	refreshKnownFromZones(observable, publicKeys);
+	syncHandCards(observable);
+	if (knowledge.forcePromote.size) {
+		for (const key of Array.from(knowledge.forcePromote.keys())) {
+			if (publicKeys.has(key)) {
+				knowledge.forcePromote.delete(key);
+			}
+		}
+	}
+	processPileState(observable);
+	ensureObservers();
+	if (popup) {
+		maybeRender();
+	}
+}
+
+function handleMutations(records) {
+	if (!enabled) {
+		return;
+	}
+	try {
+		const me = game.me;
+		for (const record of records) {
+			const target = record.target;
+			if (!target || !target.classList) {
+				continue;
+			}
+			const isOwnHand = me && me.node && (target === me.node.handcards1 || target === me.node.handcards2);
+			const isPublicZone = target.classList.contains("equips") || target.classList.contains("judges") || target.id === "discardPile";
+			if (!isOwnHand && !isPublicZone) {
+				continue;
+			}
+			const markNode = function (node) {
+				if (node && node.nodeType === 1 && node.classList && node.classList.contains("card")) {
+					rememberKnownCard(node);
+				}
+			};
+			if (record.addedNodes) {
+				for (const node of record.addedNodes) {
+					markNode(node);
+				}
+			}
+			if (record.removedNodes) {
+				for (const node of record.removedNodes) {
+					markNode(node);
+				}
+			}
+		}
+	} catch (e) {}
+	scheduleSync();
+	if (useGuestPile()) {
+		scheduleGuestPileRefresh();
+	}
+}
+
+function ensureObservers() {
+	if (typeof MutationObserver !== "function" || !ui.arena) {
+		return;
+	}
+	const targets = [];
+	if (!useGuestPile()) {
+		for (const node of [ui.cardPile, ui.discardPile, ui.ordering]) {
+			if (node) {
+				targets.push(node);
+			}
+		}
+	}
+	for (const player of game.players || []) {
+		if (!player || !player.node) {
+			continue;
+		}
+		for (const key of ["handcards1", "handcards2", "equips", "judges"]) {
+			if (player.node[key]) {
+				targets.push(player.node[key]);
+			}
+		}
+	}
+	for (const el of targets) {
+		if (!el || observedElements.has(el)) {
+			continue;
+		}
+		observedElements.add(el);
+		const observer = new MutationObserver(handleMutations);
+		observer.observe(el, { childList: true });
+		observers.push(observer);
+	}
+}
+
+function cleanupObservers() {
+	for (const observer of observers) {
+		try {
+			observer.disconnect();
+		} catch (e) {}
+	}
+	observers = [];
+	observedElements = new WeakSet();
+}
+
 function tick() {
-	enabled = !!lib.config[CONFIG_KEY];
 	if (!ui.arena) {
 		button = null;
 		if (popup) {
@@ -1007,10 +2350,21 @@ function tick() {
 		}
 		resetKnowledge();
 		resetHandKnowledge();
+		resetGuestPile();
+		if (syncTimer) {
+			clearTimeout(syncTimer);
+			syncTimer = null;
+		}
 		turnPhaseNumber = null;
 		turnStartDiscards = null;
+		lastSig = "";
+		lastFullSync = 0;
+		cleanupObservers();
 		return;
 	}
+	const nextEnabled = !!(lib.config && lib.config[CONFIG_KEY]);
+	const changed = nextEnabled !== enabled;
+	enabled = nextEnabled;
 	if (!_status.gameStarted) {
 		return;
 	}
@@ -1018,17 +2372,47 @@ function tick() {
 	if (!enabled) {
 		return;
 	}
-	// 回合快照要在轮询里做：面板没开的时候跨回合，开面板那一刻再拍快照会把
-	// 本回合早先弃掉的牌误算成「上一回合的」
+	if (changed) {
+		resetKnowledge();
+		resetHandKnowledge();
+		lastSig = "";
+		lastFullSync = 0;
+		scheduleSync(0);
+	}
 	syncTurn();
-	reconcile();
-	syncHandCards();
-	if (popup && Date.now() - lastRender > REFRESH && signature() !== lastSig) {
-		renderPanel();
+	if (popup && useGuestPile()) {
+		if (!guestPile.pending && Date.now() - guestPile.lastRequest >= GUEST_REFRESH_OPEN) {
+			requestGuestPile("timer");
+		}
+	}
+	maybeRefreshPublicForce();
+	if (Date.now() - lastFullSync >= FALLBACK_SYNC) {
+		scheduleSync(0);
 	}
 }
 
-// 调试/复用入口：排查问题时可以直接看记牌器的内部状态
-lib.xzmDeckMonitor = { knowledge, reconcile, markKnown, getDarkCards, getDiscardCards, getRecentDiscards, syncTurn, handRecords, syncHandCards, displayKnown };
+lib.xzmDeckMonitor = {
+	knowledge,
+	guestPile,
+	handRecords,
+	reconcile,
+	markKnown,
+	getDarkCards,
+	getDiscardCards,
+	getRecentDiscards,
+	syncTurn,
+	syncNow,
+	scheduleSync,
+	scheduleGuestPileRefresh,
+	requestGuestPile,
+	maybeRefreshPublicForce,
+	syncHandCards,
+	displayKnown,
+	signature,
+	setTab: function (key) {
+		tab = key;
+	},
+};
 
+enabled = !!(lib.config && lib.config[CONFIG_KEY]);
 setInterval(tick, TICK);

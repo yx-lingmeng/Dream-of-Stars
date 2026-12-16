@@ -2,18 +2,12 @@ import { lib, game, ui, get, ai, _status } from "noname";
 export async function content(config, pack) {
 	//联机不执行
 	if (lib.rank) {
-		//设置评级
 		var rank = {
 			rarity: {
-				//传说
 				legend: [],
-				//史诗
 				epic: [],
-				//稀有
 				rare: [],
-				//普通
 				common: [],
-				//平凡
 				junk: [],
 			},
 			//出场率
@@ -27,7 +21,6 @@ export async function content(config, pack) {
 			c: [],
 			d: [],
 		};
-		//总置
 		var addRank = function (rank) {
 			if (!lib.rank) return;
 			for (var i in rank) {
@@ -47,14 +40,12 @@ export async function content(config, pack) {
 	if (config.zdyjdrcq) {
 		game.yjdrcqgn(true);
 	}
-	// 扩展导入完成后，再次重启时，检测扩展文件夹名是否正确，新增为防出现bug请修正的提示
 	for (var i in lib.extensionPack) {
 		if (!lib.config.extensions.includes(i)) {
 			alert("检测到扩展文件夹名不正确！\r将会引起很多跟路径相关的bug，而且这样导入的扩展无法在游戏内删除。\n\r为防出现bug，请依照如下路径修正扩展文件夹名:\n游戏目录/extension/" + i);
 		}
 	}
 	if (lib.config.extensions && game.getFileList && game.readFile && game.writeFile && lib.config.extension_星之梦_fileimport) {
-		//添加交互素材
 		game.getFileList("extension/星之梦/copy/throw_emotion/", (folders, files) => {
 			game.getFileList("image/emotion/throw_emotion/", (targetFolders, targetFiles) => {
 				for (let img of files) {

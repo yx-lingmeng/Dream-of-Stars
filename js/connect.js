@@ -1,4 +1,4 @@
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, get, _status } from "noname";
 
 //禁止默认昵称（无名玩家 / 请修改昵称 / 点击修改昵称）加入房间
 //十周年UI 会在联机昵称前加 ※ 作为“已装该扩展”的标记（懒人包改名时也会补），比对前先剥掉，
@@ -9,9 +9,7 @@ if (typeof lib.message?.server?.init == "function") {
 	Object.defineProperty(lib.message.server, "_xzmOriginInit", { configurable: true, writable: true, value: lib.message.server.init });
 	lib.message.server.init = function (version, config, banned_info) {
 		const bannedDefaultNicknames = ["无名玩家", "请修改昵称", "点击修改昵称"];
-		//只剥开头连续的 ※ 和紧随其后的空白；昵称中间的符号不动，正常玩家不受影响
 		const nickname = (config && typeof config.nickname == "string" ? config.nickname : "").replace(/^[\s\u3000]*※+[\s\u3000]*/, "").trim();
-		//版本或扩展检查不通过时交给本体提示，避免用昵称提示掩盖真正原因
 		const baseAllowed = version == lib.versionOL && !(get.config("check_versionLocal", "connect") && config && config.versionLocal != lib.version) && !(get.config("check_extension", "connect") && config && config.extension);
 		if (baseAllowed && lib.config.extension_星之梦_banDefaultNickname && (!config || !nickname || bannedDefaultNicknames.includes(nickname)) && !(config && config.id && lib.playerOL && lib.playerOL[config.id])) {
 			this.send("denied", "加入失败，请修改联机模式的默认昵称后加入。");
@@ -24,7 +22,6 @@ if (typeof lib.message?.server?.init == "function") {
 }
 
 if (lib.config.extension_星之梦_lianji) {
-	//聊天
 	lib.translate.hehua = "荷花";
 	lib.translate.yanhua = "烟花";
 	lib.translate.denglong = "灯笼";
@@ -33,7 +30,6 @@ if (lib.config.extension_星之梦_lianji) {
 	lib.translate.eggSpam = "连续鸡蛋";
 	lib.translate.wineSpam = "连续酒杯";
 	lib.translate.shoeSpam = "连续拖鞋";
-	//联机单人开房
 	ui.create.connectPlayers = function (ip) {
 		ui.updateConnectPlayerPositions();
 		game.connectPlayers = [];
@@ -71,16 +67,6 @@ if (lib.config.extension_星之梦_lianji) {
 					game.reload();
 				}
 			} else {
-				// var num = 0;
-				// for (var i of game.connectPlayers) {
-				// 	if (!i.nickname && !i.classList.contains("unselectable2")) {
-				// 		num++;
-				// 	}
-				// }
-				// if (num >= lib.configOL.number - 1) {
-				// 	alert("至少要有两名玩家才能开始游戏！");
-				// 	return;
-				// }
 				game.resume();
 			}
 			button.delete();
@@ -142,10 +128,8 @@ if (lib.config.extension_星之梦_lianji) {
 		ui.connectStartBar = bar;
 		ui.connectShareButton = shareButton;
 	};
-	//连续交互：玩家信息卡改为在核心实现上追加，不再整段复制 get.nodeintro
 	Object.defineProperty(get, "_xzmOriginNodeintro", { configurable: true, writable: true, value: get.nodeintro });
 	get.nodeintro = function (node, simple, evt, uiintro) {
-		//核心遍历 node.marks 时没有判空，先把已失效的标记节点清掉（旧版这里是逐条 ?. 跳过）
 		const target = node && node.linkplayer ? node.link : node;
 		if (target && target.marks) {
 			for (const key in target.marks) {
@@ -153,23 +137,17 @@ if (lib.config.extension_星之梦_lianji) {
 			}
 		}
 		const result = get._xzmOriginNodeintro.call(this, node, simple, evt, uiintro);
-		//自定义介绍、非玩家节点或核心提前返回时都不追加
 		if (!result || !result.content || !target || !target.classList || !target.classList.contains("player")) return result;
 		if (node._customintro) return result;
 		const content = result.content;
-		//查看手牌：核心把这段注释掉了，这里补在技能列表之前
 		const hasHandcard = Array.from(content.querySelectorAll(".caption")).some(capt => /^(明置的手牌|其他手牌|手牌)$/.test(capt.textContent.trim()));
 		if (!target.noclick && !hasHandcard) {
 			const shownHs = target.getShownCards();
 			const allShown = target.isUnderControl() || (!game.observe && game.me && game.me.hasSkillTag("viewHandcard", null, target, true));
-			//核心把技能块写进 .caption 的 innerHTML，.skill 不是 content 的直接子节点，
-			//而 insertBefore 的参照节点必须与新节点同父，所以先回溯到 content 的直接子节点
 			let refBlock = content.querySelector(".skill");
 			while (refBlock && refBlock.parentNode != content) refBlock = refBlock.parentNode;
 			if (refBlock && refBlock.parentNode != content) refBlock = null;
 			const insert = item => {
-				//add 返回的是它加进去的节点，addSmall 返回的却是牌数组（节点已追加到 content 末尾），
-				//所以返回值不是节点时取 content 的最后一个子节点
 				const node = item instanceof Node ? item : content.lastChild;
 				if (!node || node.parentNode != content) return;
 				if (refBlock) content.insertBefore(node, refBlock);
@@ -193,7 +171,6 @@ if (lib.config.extension_星之梦_lianji) {
 				}
 			}
 		}
-		//连续交互（砸蛋）：追加在核心的交互表情表之后
 		if (!game.observe && _status.gameStarted && game.me && target != game.me) {
 			ui.throwEmotion ??= [];
 			const click2 = function () {
@@ -246,10 +223,8 @@ if (lib.config.extension_星之梦_lianji) {
 		}
 		return result;
 	};
-	//特殊字体
 	lib.element.player.chat = function (str) {
 		if (get.is.banWords(str)) return;
-		//URC addition
 		if (str[0] == "/") {
 			var chat = str.slice(1);
 			if (chat.indexOf(" ") != -1) {
@@ -279,7 +254,6 @@ if (lib.config.extension_星之梦_lianji) {
 				}
 			}
 		}
-		//URC addition end
 		this.say(str);
 		game.broadcast(
 			function (id, str) {
@@ -299,8 +273,6 @@ if (lib.config.extension_星之梦_lianji) {
 		);
 	};
 }
-//表情大小：发送端决定所有人尺寸
-//say 只在本机发送 emotion 时改写尺寸；emotion 包一层，在广播前把尺寸写进字符串
 //原函数挂到 lib.element.player 上、状态写在 _status 里，包装函数不引用任何模块作用域变量
 if (typeof lib.element.player.say == "function") {
 	Object.defineProperty(lib.element.player, "_xzmOriginSay", { configurable: true, writable: true, value: lib.element.player.say });
@@ -317,7 +289,6 @@ if (typeof lib.element.player.emotion == "function") {
 	lib.element.player.emotion = function (pack, id) {
 		const emotionsize = lib.config.extension_星之梦_emotionsize || 50;
 		if (emotionsize == 50) return lib.element.player._xzmOriginEmotion.call(this, pack, id);
-		//只在本次 emotion 调用期间接管广播，把发给所有人的字符串改成发送端的尺寸
 		const originBroadcast = game.broadcast;
 		game.broadcast = function (func, ...args) {
 			for (let i = 0; i < args.length; i++) {
@@ -337,18 +308,13 @@ if (typeof lib.element.player.emotion == "function") {
 		}
 	};
 }
-//转换技换肤兜底：核心技能里的 changeSkin 是按武将ID匹配的（如 dc_sb_xunyu），
-//扩展武将（old_dc_sb_xunyu）匹配不上会让换肤与 shadow 语音静默失效，这里补上本体名的匹配
-//重做 / 改造版的武将名前缀，需要时往这里加
 Object.defineProperty(lib.element.player, "_xzmOriginChangeSkin", { configurable: true, writable: true, value: lib.element.player.changeSkin });
 lib.element.player.changeSkin = function (map, character) {
-	//重做 / 改造版的武将名前缀
 	const skinNamePrefix = /^(?:oldx?_|hfdiy_)/;
 	if (map && typeof map == "object" && typeof map.characterName == "string" && typeof character == "string") {
 		const target = map.characterName;
 		map = (player, name) => {
 			const value = player[name] || "";
-			//本身同名（核心武将、扩展自己写的 old_xxx）或去掉前缀后与本体同名都算命中
 			return value === target || value.replace(skinNamePrefix, "") === target;
 		};
 	}

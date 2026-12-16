@@ -59,7 +59,6 @@ export let config = {
 	},
 	tphaseTip: {
 		//修改自联机修改与手杀ui
-		//原先是「阶段提示」开关 + 「阶段提示样式」两个选项，现在合并成一个下拉
 		name: "阶段提示",
 		init: "1",
 		intro: "选择阶段提示的样式；选「关闭」则不显示。客机无素材时不建议使用。",
@@ -149,7 +148,6 @@ export let config = {
 				dv.appendChild(jiawu);
 
 				var div = ui.create.div();
-				//div.link_XX = true;
 				div.appendChild(dv);
 
 				function changeValue(val = 0) {
