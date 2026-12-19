@@ -526,14 +526,6 @@ const characters = {
 		img: "image/character/caofang.jpg",
 		dieAudios: ["caofang"],
 	},
-	old_dc_zhushuo: {
-		sex: "male",
-		group: "wei",
-		hp: 4,
-		skills: ["dczsshuhe", "old_dcjilie"],
-		img: "image/character/dc_zhushuo.jpg",
-		dieAudios: ["dc_zhushuo"],
-	},
 	old_liufuren: {
 		sex: "female",
 		group: "qun",
@@ -681,7 +673,7 @@ const characters = {
 	old_dc_sb_luxun: {
 		sex: "male",
 		group: "wu",
-		hp: 3,
+		hp: 4,
 		skills: ["old_dcsbjunmou", "old_dcsbzhanyan"],
 		img: "image/character/dc_sb_luxun.jpg",
 		dieAudios: ["dc_sb_luxun"],

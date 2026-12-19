@@ -60,14 +60,10 @@ export let config = {
 	tphaseTip: {
 		//修改自联机修改与手杀ui
 		name: "阶段提示",
-		init: true,
-		intro: "开启后，显示阶段提示图片,客机无素材时不建议使用。",
-	},
-	tphaseTipStyle: {
-		name: "阶段提示样式",
 		init: "1",
-		intro: "切换阶段提示样式，可根据个人喜好切换",
+		intro: "选择阶段提示的样式；选「关闭」则不显示。客机无素材时不建议使用。",
 		item: {
+			off: "关闭",
 			1: "手杀阶段提示",
 			2: "十周年阶段提示",
 		},
@@ -98,7 +94,7 @@ export let config = {
 		//搬运自武将美化
 		name: "历史记录栏美化",
 		init: true,
-		intro: "注意：将“设置-显示-标记身份操作”设置为【菜单】<br>补充：将“设置-显示-暂停时显示弃牌堆”开启，可以显示弃牌堆",
+		intro: "暂停界面改为「头像列 + 历史记录」，点头像可只看该角色的记录。",
 	},
 	avatarSize: {
 		name: "记录框头像大小",
@@ -152,7 +148,6 @@ export let config = {
 				dv.appendChild(jiawu);
 
 				var div = ui.create.div();
-				//div.link_XX = true;
 				div.appendChild(dv);
 
 				function changeValue(val = 0) {
@@ -251,6 +246,11 @@ export let config = {
 	fgx4: {
 		name: "<font size='4'>---------自用修改---------</font>",
 		clear: true,
+	},
+	deckmonitor: {
+		name: "记牌器",
+		init: false,
+		intro: "小抄启动！",
 	},
 	initCardNum: {
 		name: "初始手牌数",

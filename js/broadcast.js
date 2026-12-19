@@ -1,4 +1,4 @@
-import { lib, game, ui, get, ai, _status } from "noname";
+import { lib, game, ui, _status } from "noname";
 lib.skill._OpenTheGame = {
 	charlotte: true,
 	ruleSkill: true,
@@ -163,7 +163,6 @@ lib.skill._bilibili_HighDamageAudio = {
 		}
 	},
 };
-//skillAnimation技能配音播放
 //原函数挂到 lib.element.player 上，包装函数不引用模块作用域变量（联机沙盒会按源码重建包装函数）
 Object.defineProperty(lib.element.player, "_xzmOriginTrySkillAnimate", { configurable: true, writable: true, value: lib.element.player.trySkillAnimate });
 lib.element.player.trySkillAnimate = function (name, popname, checkShow) {

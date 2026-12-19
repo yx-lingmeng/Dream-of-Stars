@@ -116,6 +116,7 @@ const characterReplaces = {
 	zhangxingcai: ["old_v_zhangxingcai"],
 	zhangyan: ["old_mb_zhangyan"],
 	tw_zhangzhao: ["old_tw_zhangzhao"],
+	zhangzhongjing: ["old_xin_zhangzhongjing"],
 	zhaoyun: ["old_sb_zhaoyun"],
 	zhenji: ["old_mb_sp_zhenji"],
 	zhonghui: ["old_clan_zhonghui", "old_xin_zhonghui"],
@@ -159,10 +160,8 @@ const characterReplaces = {
 	zhangbu: ["old_zhangbu", "zhangbu"],
 	tw_zhanghong: ["old_tw_zhanghong", "tw_zhanghong"],
 	zhanghua: ["old_zhanghua", "zhanghua"],
-	xin_zhangzhongjing: ["old_xin_zhangzhongjing", "xin_zhangzhongjing"],
 	xia_zhaoe: ["old_xia_zhaoe", "xia_zhaoe"],
 	zhugejing: ["old_zhugejing", "zhugejing"],
-	dc_zhushuo: ["old_dc_zhushuo", "dc_zhushuo"],
 
 	//十常侍
 	shichangshi: ["lm_shichangshi", "old_shichangshi"],

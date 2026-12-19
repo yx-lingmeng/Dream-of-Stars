@@ -5,6 +5,7 @@ import {} from "../js/pause.js";
 import {} from "../js/connect.js";
 import {} from "../js/broadcast.js";
 import {} from "../js/private.js";
+import {} from "../js/deckmonitor.js";
 export async function precontent(config, pack) {
 	{
 		//本体版本检测：最低适配 1.11.5，1.11.5.x / 1.11.6 / 更高的版本都视为通过
@@ -28,6 +29,11 @@ export async function precontent(config, pack) {
 			game.saveExtensionConfig("星之梦", "enable", false);
 			game.reload();
 		}
+	}
+	//阶段提示配置合并：旧版是「阶段提示」开关 + 「阶段提示样式」两个选项，
+	//新版只留「阶段提示」一个下拉，这里把老存档的 boolean 值迁移成 off / "1" / "2"
+	if (typeof lib.config.extension_星之梦_tphaseTip === "boolean") {
+		game.saveConfig("extension_星之梦_tphaseTip", lib.config.extension_星之梦_tphaseTip ? lib.config.extension_星之梦_tphaseTipStyle || "1" : "off");
 	}
 	if (lib.config && lib.config[`extension_凌梦自用_enable`]) {
 		alert("Tip:建议删除旧扩展凌梦自用");
@@ -248,11 +254,9 @@ export async function precontent(config, pack) {
 								dialog.currentcaptnode2 = this;
 								this.classList.add("thundertext");
 
-								// 添加随机功能的核心代码
 								if (dialog.currentcapt2 === "随机") {
 									var identity = game.me.identity;
 									if (get.mode() === "guozhan") identity = "num";
-									// 生成随机武将列表，数量根据身份配置
 									var randomCount = get.config(`choice_${identity}`) || 12;
 									var availableCharacters = Object.keys(lib.character).filter(name => {
 										// 过滤条件与之前生成list时相同
@@ -270,7 +274,6 @@ export async function precontent(config, pack) {
 										if (filter && filter(name)) return false;
 										return true;
 									});
-									// 随机选择指定数量的武将
 									characterRandomGets = availableCharacters.randomGets(randomCount);
 								}
 
@@ -792,15 +795,10 @@ export async function precontent(config, pack) {
 						const buttons = dialog.content.querySelector(".buttons");
 						const array = dialog.buttons.filter(item => !item.classList.contains("nodisplay") && item.style.display !== "none");
 						dialog.addPagination({
-							// 数据
 							data: array,
-							// 总页数(向上取整)
 							totalPageCount: Math.ceil(array.length / dialog.paginationMaxCount.get("character")),
-							// 父元素
 							container: dialog.content,
-							// 添加到容器的哪个子元素后面
 							insertAfter: buttons,
-							// 回调修改数据
 							onPageChange: state => {
 								const { pageNumber, data } = state;
 								data.forEach((item, index) => {
@@ -812,7 +810,6 @@ export async function precontent(config, pack) {
 									}
 								});
 							},
-							// 触发什么事件来更改当前页数，默认为click
 							changePageEvent: "click",
 						});
 					}
@@ -1049,7 +1046,6 @@ export async function precontent(config, pack) {
 			},
 		};
 	}
-	// 下面是一键导入的代码
 	// 原理：根据extension目录下的扩展文件夹名写入游戏设置，完成后自动重启
 	game.yjdrcqgn = function (bool) {
 		var arr;
@@ -1061,17 +1057,14 @@ export async function precontent(config, pack) {
 					rean = false;
 				while (array.length) {
 					var obj = array.shift();
-					// 新增当扩展文件夹内缺少extension.js时报错提示
 					if (lib.device) {
 						window.resolveLocalFileSystemURL(
 							localStorage.getItem("noname_inited") + "extension/" + obj + "/" + "extension.js",
 							function (entry) {
-								// alert("导入成功");
 							},
 							function () {
 								// 手机端用window.resolveLocalFileSystemURL无法检测文件是否存在，故更改了弹窗内容
 								alert("检测到扩展文件夹内缺少 extension.js 文件" + "\n\r请检查扩展文件夹的文件结构是否正确！");
-								// alert("本层文件夹内缺少 extension.js 文件:\n游戏目录/extension/" + obj + "\n\r请检查扩展文件夹的文件结构是否正确！");
 							}
 						);
 					} else {
@@ -1150,9 +1143,6 @@ export async function precontent(config, pack) {
 					return false;
 				}
 				if (lib.character[player.name1][1] == "shen" || lib.character[player.name1][1] == "devil") return true;
-				// for (var i of lib.character[player.name1][4]) {
-				//     return i.includes("doublegroup");
-				// }
 			},
 			async content(event, trigger, player) {
 				var name = player.name1;
@@ -1169,7 +1159,6 @@ export async function precontent(config, pack) {
 			},
 		};
 	}
-	//阶段提示
 	//阶段提示：提示元素直接挂在角色框（player）内部，位置全部交给 CSS，跟着角色框走，不再用屏幕坐标计算
 	//（广播函数会被序列化到客机执行，不能依赖闭包变量，所以状态存在 player.node 上）
 	//类名加 xzm 前缀：其他扩展（如云中守望/手杀ui）也用 .tphaseTip 这个类名，挂在角色框内后会被它们的样式污染
@@ -1181,17 +1170,17 @@ export async function precontent(config, pack) {
 			global: ["phaseBegin", "phaseZhunbeiBefore", "phaseJudgeBefore", "phaseDrawBefore", "phaseUseBefore", "phaseDiscardBefore", "phaseJieshuBefore", "phaseEnd", "phaseAfter"],
 		},
 		filter: function (event, player) {
-			const config = lib.config.extension_星之梦_tphaseTipStyle;
-			return config && lib.config.extension_星之梦_tphaseTip;
+			const setting = lib.config.extension_星之梦_tphaseTip;
+			if (setting === true) {
+				return !!lib.config.extension_星之梦_tphaseTipStyle;
+			}
+			return !!setting && setting !== "off";
 		},
 		async content(event, trigger) {
-			//=== 重要：本函数在联机时会在「所有机器」上各自执行一次，但每台机器要走的路径不同 ===
-			//① 主机开了扩展：主机需要把显示逻辑广播给客机 → 用 broadcastAll，客机在 showTip 里按本机开关拦下
-			//② 主机没开扩展：主机不会广播（客机也收不到），此时客机必须「自己直接执行」，否则功能失效
-			//   （客机上的 broadcastAll 是空操作：game.online 为真会直接 return，客机也没有 lib.node 可广播）
 			const showTip = (phasename, player) => {
 				//只认「本机是否开启了本扩展」：没开的机器什么都不做
-				if (!lib.config.extension_星之梦_tphaseTip) return;
+				const setting = lib.config.extension_星之梦_tphaseTip;
+				if (!setting || setting === "off") return;
 				if (!player || !player.node) return;
 
 				//提示挂在角色框内，所以每个角色各有一个；取不到或已从框上脱落时按需重建
@@ -1205,12 +1194,10 @@ export async function precontent(config, pack) {
 				};
 
 				if (phasename === "phaseAfter") {
-					//回合结束后淡出并移除，下个回合再重建
 					const current = tipEl();
 					if (current) {
 						delete player.node.xzmPhaseTip;
 						current.classList.remove("active");
-						// 等过渡结束后移除元素
 						setTimeout(() => current.remove(), 300);
 					}
 					return;
@@ -1229,7 +1216,8 @@ export async function precontent(config, pack) {
 
 				if (!player.isIn()) return;
 
-				const config = lib.config.extension_星之梦_tphaseTipStyle;
+				//老存档是 boolean 开关 + 单独的样式键，新存档直接一个值
+				const config = setting === true ? lib.config.extension_星之梦_tphaseTipStyle : setting;
 				const basePath = "extension/星之梦/image/JDTS/";
 				const imageTypes = ["hhks", "zbjd", "pdjd", "mpjd", "cpjd", "qpjd", "jsjd", "hhjs"];
 				const phases = ["Begin", "ZhunbeiBefore", "JudgeBefore", "DrawBefore", "UseBefore", "DiscardBefore", "JieshuBefore", "End"];
@@ -1244,13 +1232,11 @@ export async function precontent(config, pack) {
 						phaseStyles[version][key] = `${basePath}${imageTypes[index]}.${ext}`;
 					});
 				});
-				// 根据配置选择对应的图片路径
 				const phase = phaseStyles[config] || phaseStyles["1"];
 				const imgSrc = phase[phasename];
 				if (!imgSrc) return;
 
 				const addStyle = () => {
-					// 检查样式是否已添加
 					if (document.getElementById("xzmPhaseTip-styles")) return;
 
 					const style = document.createElement("style");
@@ -1310,7 +1296,6 @@ export async function precontent(config, pack) {
 					img.alt = phasename;
 					el.appendChild(img);
 
-					// 下一帧加 active，触发淡入 + 上浮/下沉动画
 					setTimeout(() => el.classList.add("active"), 10);
 
 					// 客户端同步
@@ -1324,7 +1309,6 @@ export async function precontent(config, pack) {
 						});
 					}
 				} else {
-					// 新阶段先淡出，再换图淡入
 					current.classList.remove("active");
 					setTimeout(() => {
 						//淡出期间可能已被清理（回合结束、换人等），这里再确认一次元素还挂在框上
@@ -1343,7 +1327,8 @@ export async function precontent(config, pack) {
 			//主机负责把显示逻辑发给客机；客机上 broadcastAll 是空操作（game.online 为真直接 return，也没有 lib.node 可广播），
 			//所以客机（以及单机）必须自己直接执行，否则「主机没装扩展时客机自己开了扩展」这种情况会完全没有提示
 			const isHost = !game.online && !!(lib.node && lib.node.clients);
-			if (isHost && lib.config.extension_星之梦_tphaseTip) {
+			const localEnabled = !!lib.config.extension_星之梦_tphaseTip && lib.config.extension_星之梦_tphaseTip !== "off";
+			if (isHost && localEnabled) {
 				game.broadcastAll(showTip, event.triggername, trigger.player);
 			} else {
 				showTip(event.triggername, trigger.player);
@@ -1356,7 +1341,6 @@ export async function precontent(config, pack) {
 		charlotte: true,
 		locked: true,
 	};
-	//前缀Prefix添加
 	lib.namePrefix.set("风", {
 		color: "#0d33ff",
 		nature: "Celadon",
@@ -1418,7 +1402,6 @@ export async function precontent(config, pack) {
 		lib.assetURL + "extension/星之梦/card/card.js",
 		null,
 		() => {
-			//导入卡牌包
 			lib.config.all.cards.push("swCard");
 			lib.translate["swCard_card_config"] = "<span style='font-family: xingkai'>神武再世</span>";
 		},
@@ -1431,14 +1414,6 @@ export async function precontent(config, pack) {
 	if (skill.translate) {
 		for (let translate in skill.translate) if (!character.translate[translate]) character.translate[translate] = skill.translate[translate];
 	}
-	// if (skill.dynamicTranslate) {
-	//     character.dynamicTranslate = character.dynamicTranslate || {}; // 初始化
-	//     for (let key in skill.dynamicTranslate) {
-	//         if (!character.dynamicTranslate[key]) {  // 和translate一样的保护性赋值
-	//             character.dynamicTranslate[key] = skill.dynamicTranslate[key];
-	//         }
-	//     }
-	// };
 	delete character.name;
 	game.addCharacterPack(character);
 	lib.translate.星之梦_character_config = "星之梦";
@@ -1490,7 +1465,6 @@ export async function precontent(config, pack) {
 	if (!_status.postReconnect.lm_pack_namePrefix)
 		_status.postReconnect.lm_pack_namePrefix = [
 			function () {
-				//Prefix添加
 				lib.namePrefix.set("风", {
 					color: "#0d33ff",
 					nature: "Celadon",

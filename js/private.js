@@ -1,6 +1,5 @@
 import { lib, game, ui, get, ai, _status } from "noname";
 
-//曹金玉显示优化
 lib.skill.yuqi = {
 	audio: 2,
 	trigger: { global: "damageEnd" },
@@ -266,7 +265,6 @@ lib.skill.xianjing = {
 		combo: "yuqi",
 	},
 };
-//天命增强
 if (lib.config.extension_星之梦_tmEnhance) {
 	lib.skill.tianming = {
 		audio: "tianming",
@@ -315,7 +313,6 @@ if (lib.config.extension_星之梦_tmEnhance) {
 	};
 	lib.translate.tianming_info = "当你成为【杀】的目标时，你可以弃置两张牌（不足则全弃，无牌则不弃），然后摸两张牌。然后你可以选择一名角色，令其弃置两张牌（不足则全弃，无牌则不弃），然后摸两张牌。";
 }
-//郑玄增强
 if (lib.config.extension_星之梦_zxEnhance) {
 	lib.skill.zhengjing = {
 		audio: 2,
@@ -325,7 +322,6 @@ if (lib.config.extension_星之梦_zxEnhance) {
 			return !player.hasSkill("zhengjing3");
 		},
 		async content(event, trigger, player) {
-			//game.trySkillAudio('zhengjing_guanju',player);
 			if (_status.connectMode) event.time = lib.configOL.choose_timeout;
 			var cards = [];
 			var names = [];
@@ -499,7 +495,6 @@ if (lib.config.extension_星之梦_zxEnhance) {
 				game.countChoose();
 				addNode();
 			};
-			//event.switchToAuto=switchToAuto;
 			game.broadcastAll(createDialog, player, event.videoId);
 			let result;
 			if (event.isMine()) {
@@ -529,7 +524,6 @@ if (lib.config.extension_星之梦_zxEnhance) {
 				event.time
 			);
 			for (var i = 0; i < cards.length; i++) {
-				//if(cards.length==1) break;
 				if (!result.links.includes(cards[i].name)) cards.splice(i--, 1);
 			}
 			if (cards.length) {
@@ -604,7 +598,6 @@ if (lib.config.extension_星之梦_zxEnhance) {
 			threaten: 3.2,
 		},
 	};
-	//水 果 忍 者
 	lib.skill.bilibili_zhengjing = {
 		audio: "zhengjing",
 		inherit: "zhengjing",
@@ -614,9 +607,7 @@ if (lib.config.extension_星之梦_zxEnhance) {
 				types = [];
 			while (true) {
 				const card = get.cardPile(card => {
-					//判定类型是否补充完毕的辅助牌
 					const card2 = get.cardPile(card2 => card2.name !== "du" && !names.includes(card2.name) && !types.includes(get.type2(card2)));
-					//先填补每种类型的牌各一张，然后补充其他的牌
 					return card.name !== "du" && !names.includes(card.name) && (!types.includes(get.type2(card)) || !card2);
 				});
 				if (card) {
@@ -631,7 +622,7 @@ if (lib.config.extension_星之梦_zxEnhance) {
 			if (!cards.length) return;
 			let cardx = { du: names.length },
 				num = [3, 4].randomGet();
-			for (const i of names) cardx[i] = num; //切牌数
+			for (const i of names) cardx[i] = num;
 			await Promise.all(event.next);
 			if (_status.connectMode) event.time = lib.configOL.choose_timeout;
 			event.videoId = lib.status.videoId++;
@@ -1017,9 +1008,7 @@ if (lib.config.extension_星之梦_zxEnhance) {
 		},
 	};
 }
-//虚拟偶像增强
 if (lib.config.extension_星之梦_vtbEnhance) {
-	//小乐
 	lib.skill.vtbleyu = {
 		audio: 1,
 		trigger: {
@@ -1054,7 +1043,6 @@ if (lib.config.extension_星之梦_vtbEnhance) {
 		},
 	};
 	lib.translate.vtbleyu_info = "一名角色的回合开始时，你可以弃置两张牌令其判定。若结果不为♥，其跳过本回合的出牌阶段。";
-	//小闪
 	lib.skill.vtbshanwu = {
 		audio: 1,
 		trigger: { target: "useCardToTargeted" },
@@ -1196,7 +1184,6 @@ if (lib.config.extension_星之梦_vtbEnhance) {
 	};
 	lib.translate.vtbshanwu_info = "当其他角色成为【杀】的第一个目标时，你可以弃置一张【闪】，然后取消此【杀】的所有目标。当你成为其他角色使用【杀】或普通锦囊牌的目标后，你可以打出一张【闪】令此牌对你无效，然后你摸一张牌。你可以将一张装备牌当作【闪】使用或打出。";
 }
-//孙翊凶疑修改
 if (lib.config.extension_星之梦_syEnhance) {
 	lib.skill.syxiongyi = {
 		audio: 2,
@@ -1272,7 +1259,6 @@ if (lib.config.extension_星之梦_syEnhance) {
 		dialog: "characterDialog",
 	})}，则你可以将体力值回复至3点，并将此武将牌替换为${get.poptip("character_xushi")}或${get.poptip("character_zc26_sp_xushi")}；否则，你可以将体力值回复至1点并获得${get.poptip("olhunzi")}。`;
 }
-//语音修改
 lib.skill.olfangquan = {
 	audio: 2,
 	audioname2: { shen_caopi: "caopi_xingdong", old_shen_caopi: "caopi_xingdong" },
@@ -1369,7 +1355,6 @@ lib.skill.rezhiheng = {
 		await player.discard(cards);
 		await player.draw(event.num + cards.length);
 	},
-	//group:'rezhiheng_draw',
 	subSkill: {
 		draw: {
 			trigger: { player: "loseEnd" },
@@ -1413,7 +1398,6 @@ lib.skill.rezhiheng = {
 		threaten: 1.55,
 	},
 };
-//荆周瑜雄姿语音
 lib.skill.jxxiongzi = {
 	audio: "sbyingzi",
 	trigger: {
@@ -1437,7 +1421,6 @@ lib.skill.jxxiongzi = {
 	},
 };
 
-//合御适配旧骥张辽
 lib.skill.hefeiheyulidian = {
 	audio: 2,
 	trigger: {
@@ -1445,7 +1428,6 @@ lib.skill.hefeiheyulidian = {
 		global: "discardAfter",
 	},
 	filter(event, player) {
-		// 只写本体名：旧骥张辽也算"骥张辽在场"
 		const name = event.name == "useCard" ? "hefei_zhangliao" : "hefei_yuejin";
 		const friend = get.info("friendgongli");
 		if (!friend || typeof friend.isFriendOf !== "function") {
