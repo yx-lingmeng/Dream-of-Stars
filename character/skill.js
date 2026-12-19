@@ -3464,7 +3464,7 @@ const lmCharacter = {
 				for (const card of cardPile) {
 					if (get.color(card) == "red") {
 						cards.push(card);
-						if (cards.length >= 5 /*event.cost_data*/) {
+						if (cards.length >= 5) {
 							break;
 						}
 					} else {
@@ -6998,7 +6998,6 @@ const lmCharacter = {
 			},
 			async content(event, trigger, player) {
 				const targets = [player].concat(event.targets).sortBySeat();
-				//先选牌
 				let showEvent = player
 					.chooseCardOL(targets, "议政：请选择要展示的牌", true)
 					.set("ai", function (card) {
@@ -11394,7 +11393,6 @@ const lmCharacter = {
 					};
 				}
 			},
-			//博弈
 			popup: false,
 			async content(event, trigger, player) {
 				const control = event.cost_data;
@@ -14730,7 +14728,6 @@ const lmCharacter = {
 				if (event.triggername == "rest") {
 					game.broadcastAll(
 						function (player, list) {
-							//player.classList.add("out");
 							if (list.includes(player.name1) || ["shichangshi", "old_shichangshi"].includes(player.name1)) {
 								const name = player.name1.replace(/^old_/, "");
 								player.smoothAvatar(false);
@@ -14754,7 +14751,7 @@ const lmCharacter = {
 								game.playAudio("die", "shichangshiRest");
 							}
 						});
-						await player.rest({ type: "round", count: 1 }); //, audio: "shichangshiRest"
+						await player.rest({ type: "round", count: 1 });
 					}
 				} else {
 					if (player.isRest()) {
@@ -14762,10 +14759,8 @@ const lmCharacter = {
 					} else {
 						if (player.getStorage("old_mbdanggu").length) {
 							player.logSkill("old_mbmowang");
-							//煞笔十常侍
 							trigger.excludeMark.add("old_mbdanggu");
 							trigger.noDieAudio = true;
-							//trigger.includeOut = true;
 							trigger.reserveOut = true;
 						} else {
 							game.broadcastAll(function (player) {
@@ -14797,7 +14792,6 @@ const lmCharacter = {
 					audio: "mbmowang",
 					trigger: { player: "phaseAfter" },
 					forced: true,
-					//forceDie: true,
 					async content(event, trigger, player) {
 						if (lib.skill.old_mbdanggu.isSingleShichangshi(player)) {
 							if (!player.getStorage("old_mbdanggu").length) {
@@ -15147,11 +15141,6 @@ const lmCharacter = {
 					bool: true,
 					cost_data: list,
 				};
-				/*event.result = await player
-				.chooseBool(get.prompt(event.skill))
-				.set("prompt2", `将牌堆顶首张${list.map(i => get.translation(i)).join("和")}牌置于武将牌上，称为“业”`)
-				.forResult();
-			event.result.cost_data = list;*/
 			},
 			async content(event, trigger, player) {
 				const colors = event.cost_data,
@@ -15537,7 +15526,7 @@ const lmCharacter = {
 				player.removeTip(skill);
 			},
 			mark: true,
-			marktext: "◯", //⚪
+			marktext: "◯",
 			intro: {
 				markcount(storage) {
 					storage = storage || 0;
@@ -17221,7 +17210,6 @@ const lmCharacter = {
 					await target.recover();
 				}
 				//按描述来说是因此成为，所以必须得是调整前不是最多，而且还必须要有摸牌且最后是最多，共三个条件（官方实际的结算也是这么回事）
-				//描述删掉力
 				if (target.isMaxHandcard()) {
 					const result = await player
 						.chooseTarget("助国：选择一名其他角色，令" + get.translation(target) + "选择是否对其使用一张无距离限制的【杀】", (card, player, targetx) => ![player, get.event().target].includes(targetx))
@@ -20991,7 +20979,6 @@ const lmCharacter = {
 			audio: "sbliaoshi",
 			enable: ["chooseToUse", "chooseToRespond"],
 			hiddenCard(player, name) {
-				// 任意基本牌（杀/闪/桃/酒，以及其他基本牌）
 				return get.type(name) === "basic" && lib.inpile.includes(name) && player.hasCards("he", card => card.hasGaintag("sbqiaobian")) && !player.getStat().skill.old_sbliaoshi;
 			},
 			getList(event, player) {
@@ -24333,7 +24320,6 @@ const lmCharacter = {
 				const {
 					targets: [target],
 				} = event;
-				//令其执行一次额外的摸牌阶段
 				await target.phaseDraw();
 			},
 		},
@@ -26135,7 +26121,6 @@ const lmCharacter = {
 			filter(event, player) {
 				return player.hasMark("old_pothongyi");
 			},
-			//提前若为
 			maxMark() {
 				return 4;
 			},
@@ -28693,7 +28678,6 @@ const lmCharacter = {
 			inherit: "shelie",
 			prompt2: () => lib.translate.shelie_info,
 			group: "old_twshelie_jingce",
-			//什么精策技能啊喂！
 			subSkill: {
 				round: { charlotte: true },
 				count: {
@@ -28809,7 +28793,6 @@ const lmCharacter = {
 						}
 						var num2 = target.countCards("h") - num1;
 
-						// 让当前玩家选择一种颜色（或取消）
 						const choice = await player
 							.chooseControl(["红色", "黑色", "cancel2"])
 							.set("prompt", "是否令" + get.translation(target) + "本回合无法使用一种颜色的牌？")
@@ -30748,7 +30731,7 @@ const lmCharacter = {
 		old_dm_sunquan: "旧魔孙权",
 		old_dm_sunquan_prefix: "旧|魔",
 		old_oltianen: "天恩",
-		old_oltianen_info: `锁定技，你使用牌指定唯一目标后：若本轮你与其选择的“权御”效果不同，你随机弃置其一张牌，对其发动一次${get.poptip("olquanyu")}；若与你相同，你从牌堆获得一张不计入手牌上限的【杀】，若其不为你，此技能本回合失效。`,
+		old_oltianen_info: `锁定技。你使用牌指定唯一目标后：若本轮你与其选择的“权御”效果不同，你随机弃置其一张牌，对其发动一次${get.poptip("olquanyu")}；若与你相同，你从牌堆获得一张不计入手牌上限的【杀】，若其不为你，此技能本回合失效。`,
 		old_olqiangang: "乾纲",
 		old_olqiangang_info: `出牌阶段，你可${get.poptip("rule_rumo")}，失去${get.poptip("old_oltianen")}，然后本局你使用指定唯一目标的【杀】均执行目标所选择过的所有“权御”效果。`,
 
@@ -30757,31 +30740,31 @@ const lmCharacter = {
 		old_olsblucun: "赂存",
 		old_olsblucun_info: "每回合限一次，你可以视为使用一张本轮未以此法使用过的基本牌或普通锦囊牌。此牌结算完毕后，当前回合角色将一张手牌置于你的武将牌上，称为“赂”；本回合结束时，你将一张“赂”置入弃牌堆并摸一张牌（若你本回合因此技能使用的牌名包含你选择移去的“赂”的牌名，则你额外摸一张牌）。",
 		old_olsbtuisheng: "蜕生",
-		old_olsbtuisheng_info: `限定技，准备阶段或当你进入濒死状态时，你可以重置你本轮${get.poptip("old_olsblucun")}使用过的牌名，然后你选择一项并回复1点体力：①将所有手牌置于你的武将牌上，称为“赂”；<br>②令当前回合角色获得你的所有“赂”且你回复1点体力。`,
+		old_olsbtuisheng_info: `限定技。准备阶段或当你进入濒死状态时，你可以重置你本轮${get.poptip("old_olsblucun")}使用过的牌名，然后你选择一项并回复1点体力：①将所有手牌置于你的武将牌上，称为“赂”。②令当前回合角色获得你的所有“赂”且你回复1点体力。`,
 
 		old_ol_sb_yl_luzhi: "旧OL谋卢植",
 		old_ol_sb_yl_luzhi_prefix: "旧|OL谋",
 		old_olsibing: "司兵",
-		old_olsibing_info: "①当你使用伤害牌指定唯一目标时，你可以弃置任意张红色牌令目标弃置等量红色手牌，否则不能响应该牌；<br>②以你为目标的伤害牌结算完成后，若未对你造成伤害，你可以弃置一张黑色牌并视为使用一张【杀】。",
+		old_olsibing_info: "①当你使用伤害牌指定唯一目标时，你可以弃置任意张红色牌令目标弃置等量红色手牌，否则不能响应该牌。②以你为目标的伤害牌结算完成后，若未对你造成伤害，你可以弃置一张黑色牌并视为使用一张【杀】。",
 		old_olliance: "敛策",
-		old_olliance_info: "每回合限一次，当你的手牌数变化后，若为全场最少，你可将手牌摸至体力上限，然后本回合下一次有角色造成伤害时，此伤害+1",
+		old_olliance_info: "每回合限一次，当你的手牌数变化后，若为全场最少，你可将手牌摸至体力上限，然后本回合下一次有角色造成伤害时，此伤害+1。",
 
 		old_ol_sb_dengai: "旧OL谋邓艾",
 		old_ol_sb_dengai_prefix: "旧|OL谋",
 		old_olsbjiewan: "解腕",
-		old_olsbjiewan_info: "①每个准备阶段，你可以减少1点体力上限或移去两张“谷”，然后将一张手牌当无距离限制的【顺手牵羊】使用。<br>②每个结束阶段，若你的手牌数与“谷”的数量相同且你的体力上限不为全场唯一最高，你增加1点体力上限。",
+		old_olsbjiewan_info: "①每个准备阶段，你可以减少1点体力上限或移去两张“谷”，然后将一张手牌当无距离限制的【顺手牵羊】使用。②每个结束阶段，若你的手牌数与“谷”的数量相同且你的体力上限不为全场唯一最高，你增加1点体力上限。",
 
 		oldx_ol_sb_dengai: "废OL谋邓艾",
 		oldx_ol_sb_dengai_prefix: "废|OL谋",
 		oldx_olsbjiewan: "解腕",
 		oldx_olsbjiewan_info: "出牌阶段限一次，你可以减1点体力上限以检索一张伤害类锦囊，然后你可令手牌中的一张伤害牌于本回合内造成的伤害+1。",
 		old_olsbpixian: "僻险",
-		old_olsbpixian_info: "锁定技，出牌阶段结束时，若你的体力值不为全场最高，你加1点体力上限或回复1点体力。",
+		old_olsbpixian_info: "锁定技。出牌阶段结束时，若你的体力值不为全场最高，你加1点体力上限或回复1点体力。",
 
 		old_ol_sb_dongzhuo: "旧OL谋董卓",
 		old_ol_sb_dongzhuo_prefix: "旧|OL谋",
 		old_olguanbian: "观变",
-		old_olguanbian_info: `锁定技。①游戏开始时，你的手牌上限、其他角色计算与你的距离、你计算与其他角色的距离+X（X为游戏人数）。<br>②第二轮游戏开始时，或当你发动${get.poptip("olxiongni")}或${get.poptip("old_olfengshang")}后，你失去〖观变〗。`,
+		old_olguanbian_info: `锁定技。①游戏开始时，你的手牌上限、其他角色计算与你的距离、你计算与其他角色的距离+X（X为游戏人数）。②第二轮游戏开始时，或当你发动${get.poptip("olxiongni")}或${get.poptip("old_olfengshang")}后，你失去〖观变〗。`,
 		old_olfengshang: "封赏",
 		old_olfengshang_info: "出牌阶段限一次或当一名角色进入濒死状态时，你可以将两张本回合进入弃牌堆中的花色相同的牌分配给等量角色。若你未以此法获得牌，你视为使用一张不计入次数的【酒】。",
 
@@ -30795,17 +30778,21 @@ const lmCharacter = {
 		old_olzishou: "自守",
 		old_olzishou_info: "摸牌阶段，你可以多摸X张牌，你以此法摸牌的结束阶段，若你本回合对其他角色造成过伤害，你弃置X张牌（X为全场势力数）。",
 		old_olzongshi: "宗室",
-		old_olzongshi_info: "锁定技。①你的手牌上限+X（X为全场势力数）。<br>②每种势力限一次，当其他角色对你造成伤害时，你防止此伤害并令其摸一张牌。",
+		old_olzongshi_info: "锁定技。①你的手牌上限+X（X为全场势力数）。②每种势力限一次，当其他角色对你造成伤害时，你防止此伤害并令其摸一张牌。",
 
 		old_ol_wangyi: "旧OL界王异",
 		old_ol_wangyi_prefix: "旧|OL界",
 		old_olzhenlie: "贞烈",
-		old_olzhenlie_info: `当你成为其他角色使用的【杀】或非延时锦囊牌的目标后，你可以失去一点体力令此牌对你无效，然后选择一项：1，获得使用者的一张牌；2，发动一次${get.poptip("olmiji")}。`,
+		old_olzhenlie_info: `当你成为其他角色使用的【杀】或非延时锦囊牌的目标后，你可以失去1点体力令此牌对你无效，然后选择一项：1.获得使用者的一张牌；2.发动一次${get.poptip("olmiji")}。`,
 
 		old_ol_chengpu: "旧OL界程普",
 		old_ol_chengpu_prefix: "旧|OL界",
 		old_olchunlao: "醇醪",
-		old_olchunlao_info: "①当你或你的上下家的【杀】因弃置进入弃牌堆后，你将位于弃牌堆的这些牌称为“醇”置于武将牌上。<br>②一名角色处于濒死状态时，你可以将一张“醇”置入弃牌堆，然后令其视为使用一张【酒】。<br>③当一名角色失去体力后，你可以获得至多两张“醇”。",
+		old_olchunlao_info: [
+			"当你或你的上下家的【杀】因弃置进入弃牌堆后，你将位于弃牌堆的这些牌称为“醇”置于武将牌上。",
+			"一名角色处于濒死状态时，你可以将一张“醇”置入弃牌堆，然后令其视为使用一张【酒】。",
+			"当一名角色失去体力后，你可以获得至多两张“醇”。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_ol_yufan: "旧OL界虞翻",
 		old_ol_yufan_prefix: "旧|OL界",
@@ -30819,41 +30806,41 @@ const lmCharacter = {
 		old_chuyuan: "储元",
 		old_chuyuan_info: "一名角色受到伤害后，若你武将牌上「储」的数量小于体力上限，你可以令其摸一张牌。然后其将一张手牌置于你的武将牌上，称为「储」。",
 		old_dengji: "登极",
-		old_dengji_info: `觉醒技，准备阶段，若你武将牌上的「储」数不小于3，则你减1点体力上限并获得所有「储」，然后获得技能${get.poptip("old_tianxing")}和${get.poptip("new_rejianxiong")}。`,
+		old_dengji_info: `觉醒技。准备阶段，若你武将牌上的「储」数不小于3，则你减1点体力上限并获得所有「储」，然后获得技能${get.poptip("old_tianxing")}和${get.poptip("new_rejianxiong")}。`,
 		old_tianxing: "天行",
-		old_tianxing_info: `觉醒技，准备阶段，若你武将牌上的「储」数不小于3，则你减1点体力上限并获得所有「储」，然后失去技能〖储元〗，选择获得以下技能中的一个：${get.poptip("rerende")}/${get.poptip("rezhiheng")}/${get.poptip("olluanji")}/${get.poptip("olfangquan")}。`,
+		old_tianxing_info: `觉醒技。准备阶段，若你武将牌上的「储」数不小于3，则你减1点体力上限并获得所有「储」，然后失去技能${get.poptip("old_chuyuan")}，选择获得以下技能中的一个：${get.poptip("rerende")}/${get.poptip("rezhiheng")}/${get.poptip("olluanji")}/${get.poptip("olfangquan")}。`,
 
 		//门阀士族
 		old_clan_xuncai: "旧族荀采",
 		old_clan_xuncai_prefix: "旧|族",
 		old_clanlieshi: "烈誓",
-		old_clanlieshi_info: "出牌阶段，你可以执行其中一项：『受到1点火焰伤害并废除判定区；弃置手牌中的所有【闪】；弃置手牌中的所有【杀】』，然后你令一名其他角色选择执行另一项（不能选择无法执行的选项）。",
+		old_clanlieshi_info: "出牌阶段，你可以执行其中一项：“受到1点火焰伤害并废除判定区；弃置手牌中的所有【闪】；弃置手牌中的所有【杀】”，然后你令一名其他角色选择执行另一项（不能选择无法执行的选项）。",
 
 		old_clan_xunyu: "旧族荀彧",
 		old_clan_xunyu_prefix: "旧|族",
 		old_clandingan: "定安",
-		old_clandingan_info: "锁定技，你使用牌后，若本回合此前有角色使用过同名牌，你与不为此牌目标的任意其他角色各摸一张牌，然后令因此摸牌的其他角色中手牌最多的角色执行一项：1.受到你造成的1点伤害；2.随机弃置手牌中最多的同名牌。",
+		old_clandingan_info: "锁定技。你使用牌后，若本回合此前有角色使用过同名牌，你与不为此牌目标的任意其他角色各摸一张牌，然后令因此摸牌的其他角色中手牌最多的角色执行一项：1.受到你造成的1点伤害；2.随机弃置手牌中最多的同名牌。",
 		old_clanfuning: "抚宁",
 		old_clanfuning_info: "每回合你的体力值首次变化后，可以将至少X张牌交给一名其他角色（X为你已损失体力值且至少为1），若你交出的牌：颜色均相同，你回复1点体力；数量大于本回合受到过伤害的角色数，你将手牌调整至体力上限。",
 
 		old_clan_xunshi: "旧族荀莳",
 		old_clan_xunshi_prefix: "旧|族",
 		old_clanxsyingxiang: "萦香",
-		old_clanxsyingxiang_info: "锁定技，当其他角色获得你的牌后，将此牌称为“萦香”牌。当有角色失去“萦香”牌后，你和手牌中有“萦香”牌的角色各摸一张牌。若不因使用而失去，你发动一次〖清绝〗（每轮限一次）。",
+		old_clanxsyingxiang_info: `锁定技。当其他角色获得你的牌后，将此牌称为“萦香”牌。当有角色失去“萦香”牌后，你和手牌中有“萦香”牌的角色各摸一张牌。若不因使用而失去，你发动一次${get.poptip("clanqingjue")}（每轮限一次）。`,
 
 		old_clan_xunshuang: "旧族荀爽",
 		old_clan_xunshuang_prefix: "旧|族",
 		old_clanyangji: "佯疾",
 		old_clanyangji_info: "准备阶段，或你体力值变化过的回合结束时，你可以展示所有手牌，然后依次使用其中的黑色牌，直到你以此法无法使用或造成伤害。然后若以此法使用的最后一张为黑桃牌，你将之作为【乐不思蜀】置于当前回合角色的判定区。",
 		old_clandandao: "耽道",
-		old_clandandao_info: "锁定技，你判定后，当前回合角色本回合手牌上限+3。",
+		old_clandandao_info: "锁定技。你判定后，当前回合角色本回合手牌上限+3。",
 		old_clanqingli: "清励",
-		old_clanqingli_info: "锁定技，每回合结束时，你将手牌摸至手牌上限（至多摸5张）。",
+		old_clanqingli_info: "锁定技。每回合结束时，你将手牌摸至手牌上限（至多摸五张）。",
 
 		old_clan_hanrong: "旧族韩融",
 		old_clan_hanrong_prefix: "旧|族",
 		old_lianhe: "连和",
-		old_lianhe_info: "出牌阶段限一次，你可以横置两名未被横置的角色并令其同时选择一项：1，令你摸一张牌；2，令你获得其一张牌并翻面。其下个出牌阶段结束时，其重复进行上述选择，直至其本次选择的选项序号总和大于X（X为其此阶段内获得牌的总数，且至多为5）。",
+		old_lianhe_info: "出牌阶段限一次，你可以横置两名未被横置的角色并令其同时选择一项：1.令你摸一张牌；2.令你获得其一张牌并翻面。其下个出牌阶段结束时，其重复进行上述选择，直到其本次选择的选项序号总和大于X（X为其此阶段内获得牌的总数，且至多为5）。",
 		old_huanjia: "缓颊",
 		old_huanjia_info: "出牌阶段限一次，你可以拼点，赢的男性角色下次发动“出牌阶段限一次”的技能后复原之。",
 		old_clanxumin: "恤民",
@@ -30876,7 +30863,7 @@ const lmCharacter = {
 		old_clan_zhonghui: "旧族钟会",
 		old_clan_zhonghui_prefix: "旧|族",
 		old_clanyuzhi: "迂志",
-		old_clanyuzhi_info: "锁定技。①每轮开始时，你展示一张手牌，然后摸X张牌（X为此牌牌名字数）。<br>②每轮结束时，若你本轮使用的牌数或你上一轮因〖迂志〗摸的牌数小于你本轮因〖迂志〗摸的牌数，你失去1点体力或失去〖保族〗。",
+		old_clanyuzhi_info: `锁定技。①每轮开始时，你展示一张手牌，然后摸X张牌（X为此牌牌名字数）。②每轮结束时，若你本轮使用的牌数或你上一轮因〖迂志〗摸的牌数小于你本轮因〖迂志〗摸的牌数，你失去1点体力或失去${get.poptip("clanbaozu")}。`,
 		old_clanxieshu: "挟术",
 		old_clanxieshu_info: "当你使用牌造成伤害后，或受到来自牌造成的伤害后，你可以弃置Y张牌并摸你已损失体力值张牌（Y为此牌牌名字数）。",
 
@@ -30885,24 +30872,24 @@ const lmCharacter = {
 		old_clanjiewu: "捷悟",
 		old_clanjiewu_info: "出牌阶段开始时，你可以令一名角色的手牌此阶段始终对你可见。然后你此阶段使用牌指定目标后，你可以展示「捷悟」角色一张手牌，若：两张牌花色相同，你摸一张牌，若此牌本回合以此法展示过的次数大于1，你将你与其之中手牌较多的角色一张牌置于牌堆顶（若该角色为你，则改为将你的一张牌置于牌堆顶）。",
 		old_clangaoshi: "高视",
-		old_clangaoshi_info: "结束阶段，你可以亮出牌堆顶X张牌（X为本回合你发动〖捷悟〗的次数），然后你可以使用其中任意张你本回合出牌阶段未使用过的牌名的牌，若你因此使用了所有亮出牌，你摸两张牌。",
+		old_clangaoshi_info: `结束阶段，你可以亮出牌堆顶X张牌（X为本回合你发动${get.poptip("old_clanjiewu")}的次数），然后你可以使用其中任意张你本回合出牌阶段未使用过的牌名的牌，若你因此使用了所有亮出牌，你摸两张牌。`,
 
 		//璀璨星河
 		old_zhangqiying: "旧张琪瑛",
 		old_zhangqiying_prefix: "旧",
 		old_falu: "法箓",
-		old_falu_info: "锁定技。①游戏开始时，你获得「紫薇」「后土」「玉清」「勾陈」标记。<br>②你成为牌的目标或你的牌因弃置而进入弃牌堆后，你根据这些牌的花色获得对应的未拥有的标记：黑桃，「紫薇」；梅花，「后土」；红桃，「玉清」；方块，「勾陈」。",
+		old_falu_info: "锁定技。①游戏开始时，你获得「紫薇」「后土」「玉清」「勾陈」标记。②你成为牌的目标或你的牌因弃置而进入弃牌堆后，你根据这些牌的花色获得对应的未拥有的标记：黑桃，「紫薇」；梅花，「后土」；红桃，「玉清」；方块，「勾陈」。",
 		old_dianhua: "点化",
 		old_dianhua_info: `准备阶段或结束阶段，你可以观看牌堆顶四张牌，然后获得其中一张花色已被${get.poptip("old_falu")}记录的牌，将其余牌以任意顺序放回牌堆顶或牌堆底。`,
 		old_zhenyi: "真仪",
-		old_zhenyi_info: "你可以在以下时机弃置相应的标记来发动以下效果：一名角色的判定牌生效前，你可以弃置一枚「紫薇」，然后将判定结果改为任意花色且点数为5；你可以弃置一枚「后土」，视为使用一张【桃】；当你造成伤害时，你可以弃置一枚「玉清」，然后令此伤害+1；当你受到伤害后，你可以弃置一枚「勾陈」，然后你从牌堆中随机获得三种类型的牌各一张。",
+		old_zhenyi_info: "你可以在以下时机弃置相应的标记来发动以下效果：一名角色的判定牌生效前，你可以弃置1枚「紫薇」，然后将判定结果改为任意花色且点数为5；你可以弃置1枚「后土」，视为使用一张【桃】；当你造成伤害时，你可以弃置1枚「玉清」，然后令此伤害+1；当你受到伤害后，你可以弃置1枚「勾陈」，然后你从牌堆中随机获得三种类型的牌各一张。",
 
 		old_ol_peixiu: "旧裴秀",
 
 		old_ol_yangfeng: "旧OL杨奉",
 		old_ol_yangfeng_prefix: "旧|OL",
 		old_olqujia: "驱驾",
-		old_olqujia_info: "锁定技，回合结束后，若你本回合未杀死角色，你选择一项：1.执行一个额外回合，若此回合内你未杀死角色，你失去此技能并摸X张牌；2.令你本局游戏使用【杀】的次数+1并获得一张【杀】（X为你执行过的回合数且至多为你的体力上限）。",
+		old_olqujia_info: "锁定技。回合结束后，若你本回合未杀死角色，你选择一项：1.执行一个额外回合，若此回合内你未杀死角色，你失去此技能并摸X张牌；2.令你本局游戏使用【杀】的次数+1并获得一张【杀】（X为你执行过的回合数且至多为你的体力上限）。",
 
 		old_kongshu: "旧孔淑",
 
@@ -30914,11 +30901,11 @@ const lmCharacter = {
 		old_ol_nanhualaoxian: "旧OL南华老仙",
 		old_ol_nanhualaoxian_prefix: "旧|OL",
 		old_olhedao: "合道",
-		old_olhedao_info: `锁定技。①游戏开始时，你可至多拥有两册${get.poptip("old_olhedao_faq")}。<br>②你的首次濒死结算后，你可至多拥有三册${get.poptip("old_olhedao_faq")}。`,
+		old_olhedao_info: `锁定技。①游戏开始时，你可至多拥有两册${get.poptip("old_olhedao_faq")}。②你的首次濒死结算后，你可至多拥有三册${get.poptip("old_olhedao_faq")}。`,
 		old_olhedao_faq: "“天书”",
-		old_olhedao_faq_info: "关于“天书”：<br>" + ["“天书”为随机三个时机和三个效果中各选择一个组成的技能，且时机等级越高，效果等级越高", "“天书”初始为未翻开状态，发动一次后翻开此“天书”（未翻开的“天书”技能对其他角色不可见）", "“天书”至多可发动三次，交给其他角色后至多可发动一次，“天书”次数用尽后失去此“天书”", "一名角色可至多拥有一册“天书”"].map(str => `<li>${str}`).join("<br>"),
+		old_olhedao_faq_info: "关于“天书”：<li>“天书”为随机三个时机和三个效果中各选择一个组成的技能，且时机等级越高，效果等级越高。<li>“天书”初始为未翻开状态，发动一次后翻开此“天书”（未翻开的“天书”技能对其他角色不可见）。<li>“天书”至多可发动三次，交给其他角色后至多可发动一次，“天书”次数用尽后失去此“天书”。<li>一名角色可至多拥有一册“天书”。",
 		old_olqingshu: "青书",
-		old_olqingshu_info: `锁定技，游戏开始时/准备阶段/结束阶段，你书写一册${get.poptip("old_olhedao_faq")}。`,
+		old_olqingshu_info: `锁定技。游戏开始时/准备阶段/结束阶段，你书写一册${get.poptip("old_olhedao_faq")}。`,
 		old_olshoushu: "授术",
 		old_olshoushu_info: `出牌阶段限一次，你可以将一册未翻开的${get.poptip("old_olhedao_faq")}交给一名其他角色。`,
 
@@ -30932,7 +30919,7 @@ const lmCharacter = {
 		old_qiaoli: "巧力",
 		old_qiaoli_info: "出牌阶段，你可以将一张装备牌当作【决斗】使用。若此牌：为武器，此牌结算后你摸等同于其攻击范围的牌，并可以将这些牌分配给任意角色；不为武器，此【决斗】不可被响应。",
 		old_qingliang: "清靓",
-		old_qingliang_info: "每回合限一次，当你成为其他角色使用的基本牌或普通锦囊牌的目标时，你可展示所有手牌，然后选择一项：⒈你与其各摸一张牌，⒉取消此目标，然后弃置你手牌中一种花色的所有牌。",
+		old_qingliang_info: "每回合限一次，当你成为其他角色使用的基本牌或普通锦囊牌的目标时，你可展示所有手牌，然后选择一项：1.你与其各摸一张牌，2.取消此目标，然后弃置你手牌中一种花色的所有牌。",
 
 		old_zhugejin: "旧诸葛瑾",
 		old_zhugejin_prefix: "旧",
@@ -30943,12 +30930,12 @@ const lmCharacter = {
 		old_ol_pengyang: "旧彭羕",
 		old_ol_pengyang_prefix: "旧",
 		old_oltuishi: "侻失",
-		old_oltuishi_info: "锁定技。①你不能使用【无懈可击】。<br>②当你使用点数为字母的牌后，你摸两张牌，且你使用的下一张牌无距离和次数限制。",
+		old_oltuishi_info: "锁定技。①你不能使用【无懈可击】。②当你使用点数为字母的牌后，你摸两张牌，且你使用的下一张牌无距离和次数限制。",
 
 		old_ol_feiyi: "旧费祎",
 		old_ol_feiyi_prefix: "旧",
 		old_hezhong: "和衷",
-		old_hezhong_info: "每回合每项限一次，当你的手牌数变为1后，你可以展示此唯一手牌并摸一张牌，然后你选择一项：①本回合使用点数大于此牌的点数的普通锦囊牌额外结算一次；<br>②本回合使用点数小于此牌的点数的普通锦囊牌额外结算一次。",
+		old_hezhong_info: "每回合每项限一次，当你的手牌数变为1后，你可以展示此唯一手牌并摸一张牌，然后你选择一项：①本回合使用点数大于此牌的点数的普通锦囊牌额外结算一次。②本回合使用点数小于此牌的点数的普通锦囊牌额外结算一次。",
 
 		old_ol_hujinding: "旧胡金定",
 		old_ol_hujinding_prefix: "旧",
@@ -30958,14 +30945,14 @@ const lmCharacter = {
 		old_ol_luyusheng: "旧陆郁生",
 		old_ol_luyusheng_prefix: "旧",
 		old_olcangxin: "藏心",
-		old_olcangxin_info: "锁定技。①当你受到伤害时，你观看牌堆底的三张牌并弃置其中任意张牌，然后此伤害-X。<br>②摸牌阶段开始时，你展示牌堆底的三张牌，然后摸X张牌(X为其中红桃牌的数量)。",
+		old_olcangxin_info: "锁定技。①当你受到伤害时，你观看牌堆底的三张牌并弃置其中任意张牌，然后此伤害-X。②摸牌阶段开始时，你展示牌堆底的三张牌，然后摸X张牌（X为其中红桃牌的数量）。",
 
 		old_wangyan: "旧王衍",
 		old_wangyan_prefix: "旧",
 		old_cihuang: "雌黄",
 		old_cihuang_info: "当有牌被抵消后，若此牌的目标数为1且此牌的使用者A为当前回合角色，则你可以视为对A使用一张你本轮内未以此法使用过的任意属性的【杀】或单目标锦囊牌（无距离限制且不可被响应）。",
 		old_sanku: "三窟",
-		old_sanku_info: "锁定技，当你进入濒死状态时，你减一点体力上限并将体力回复至体力上限。",
+		old_sanku_info: "锁定技。当你进入濒死状态时，你减1点体力上限并将体力回复至体力上限。",
 
 		old_zhanghua: "旧张华",
 		old_zhanghua_prefix: "旧",
@@ -30974,21 +30961,26 @@ const lmCharacter = {
 		old_tengfanglan_prefix: "旧|OL",
 		old_luochong: "落宠",
 		old_luochong_given: "落宠",
-		old_luochong_info: "准备阶段或当你受到伤害后，你可以选择一项：1、令一名角色回复1点体力；2、令一名角色失去1点体力；3、令一名角色弃置两张牌；4、令一名角色摸两张牌并可以将这些牌分配任意名角色（每轮每项各限一次）。",
+		old_luochong_info: "准备阶段或当你受到伤害后，你可以选择一项：" + [
+			"令一名角色回复1点体力",
+			"令一名角色失去1点体力",
+			"令一名角色弃置两张牌",
+			"令一名角色摸两张牌并可以将这些牌分配任意名角色（每轮每项各限一次）",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 		old_aichen: "哀尘",
-		old_aichen_info: "锁定技，当你进入濒死状态时，若〖落宠〗中剩余选项数大于1，你将体力回复至一点，执行并移去其中一项。",
+		old_aichen_info: `锁定技。当你进入濒死状态时，若${get.poptip("old_luochong")}中剩余选项数大于1，你将体力回复至1点，执行并移去其中一项。`,
 
 		//新杀武将
 		//界限突破
 		old_xin_zhonghui: "旧界钟会",
 		old_xin_zhonghui_prefix: "旧|界",
 		old_xinquanji: "权计",
-		old_xinquanji_info: "①当你受到1点伤害后，或其他角色不因你的赠予而得到你的牌后，你可以摸一张牌，然后将一张手牌置于武将牌上，称为“权”。<br>②你的手牌上限+X（X为“权”的数量）。",
+		old_xinquanji_info: "①当你受到1点伤害后，或其他角色不因你的赠予而获得你的牌后，你可以摸一张牌，然后将一张手牌置于武将牌上，称为“权”。②你的手牌上限+X（X为“权”的数量）。",
 		old_xinzili: "自立",
 		old_xinzili_info: `觉醒技。准备阶段，若你的“权”数大于2，则你回复1点体力并摸两张牌，减1点体力上限并获得${get.poptip("old_xinpaiyi")}。`,
 		old_xinpaiyi: "排异",
 		old_xinpaiyi_backup: "排异",
-		old_xinpaiyi_info: "出牌阶段每项各限一次，你可移去一张“权”并选择一项：①令一名角色摸X张牌。<br>②对至多X名角色各造成1点伤害。（X为“权”数）",
+		old_xinpaiyi_info: "出牌阶段每项各限一次，你可移去一张“权”并选择一项：①令一名角色摸X张牌。②对至多X名角色各造成1点伤害。（X为“权”数）。",
 
 		old_dc_xushu: "旧界徐庶",
 		old_dc_xushu_prefix: "旧|界",
@@ -31020,14 +31012,14 @@ const lmCharacter = {
 		old_dc_weifeng: "旧新杀魏讽",
 		old_dc_weifeng_prefix: "旧|新杀",
 		old_dczhuguo: "蛀国",
-		old_dczhuguo_info: "锁定技，牌堆牌数量增加后，你从牌堆底摸两张牌。",
+		old_dczhuguo_info: "锁定技。牌堆牌数量增加后，你从牌堆底摸两张牌。",
 
 		old_chengui: "旧陈珪",
 		old_chengui_prefix: "旧",
 		old_yingtu: "营图",
-		old_yingtu_info: "①当你的上家/下家于摸牌阶段外得到牌后，你可以获得其一张牌，然后将一张牌交给你的下家/上家。<br>②当你的上家/下家使用【杀】或【决斗】指定第一个目标时，若目标角色不包含你和你的下家/你和你的上家，则你可以取消此牌的所有目标，然后将此牌目标改为你的下家/上家。",
+		old_yingtu_info: "①当你的上家/下家于摸牌阶段外获得牌后，你可以获得其一张牌，然后将一张牌交给你的下家/上家。②当你的上家/下家使用【杀】或【决斗】指定第一个目标时，若目标角色不包含你和你的下家/你和你的上家，则你可以取消此牌的所有目标，然后将此牌目标改为你的下家/上家。",
 		old_congshi: "从势",
-		old_congshi_info: "锁定技。①体力值最大的角色对你的上家和下家使用牌无距离限制。<br>②有角色使用因〖从势①〗增加距离的牌对你的上家或下家造成伤害后，你回复1点体力。",
+		old_congshi_info: "锁定技。①体力值最大的角色对你的上家和下家使用牌无距离限制。②有角色使用因〖从势①〗增加距离的牌对你的上家或下家造成伤害后，你回复1点体力。",
 
 		old_dc_zhugejun: "旧新杀诸葛均",
 		old_dc_zhugejun_prefix: "旧|新杀",
@@ -31039,19 +31031,28 @@ const lmCharacter = {
 		old_dcyizheng: "议政",
 		old_dcyizheng_info: "你的回合开始和结束时，你可与任意名其他角色各展示一张手牌，若展示的牌类型均相同，你可将这些牌交给一名角色，否则，你弃置这些牌。",
 		old_dcguilin: "归林",
-		old_dcguilin_info: `限定技，出牌阶段或你进入濒死状态时，你可以将体力回复至体力上限，然后失去${get.poptip("old_dcyizheng")}并修改${get.poptip("dcboxuan")}。`,
+		old_dcguilin_info: `限定技。出牌阶段或你进入濒死状态时，你可以将体力回复至体力上限，然后失去${get.poptip("old_dcyizheng")}并修改${get.poptip("dcboxuan")}。`,
 
 		old_dc_sp_zhurong: "旧SP祝融",
 		old_dc_sp_zhurong_prefix: "旧|SP",
 		old_dcremanhou: "蛮后",
-		old_dcremanhou_info: `出牌阶段限一次，你可以摸至多四张牌并根据摸牌数依次执行以下等量项：①失去${get.poptip("old_dcretanluan")}；<br>②弃置一张手牌；<br>③失去1点体力，获得一名其他角色的一张手牌；<br>④弃置场上的一张牌，获得${get.poptip("old_dcretanluan")}。`,
+		old_dcremanhou_info: "出牌阶段限一次，你可以摸至多四张牌并根据摸牌数依次执行以下等量项：" + [
+			`失去${get.poptip("old_dcretanluan")}。`,
+			"弃置一张手牌。",
+			"失去1点体力，获得一名其他角色的一张手牌。",
+			`弃置场上的一张牌，获得${get.poptip("old_dcretanluan")}。`,
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_dcretanluan: "探乱",
 		old_dcretanluan_info: `出牌阶段限一次，你可以使用本回合弃牌堆中因弃置进入弃牌堆的一张牌，若你因此造成伤害，则你重置${get.poptip("old_dcremanhou")}。`,
 
 		old_yue_miheng: "旧乐祢衡",
 		old_yue_miheng_prefix: "旧|乐",
 		old_dcjigu: "激鼓",
-		old_dcjigu_info: "锁定技。①游戏开始时，你将所有手牌标记为“激鼓”。<br>②你的“激鼓”牌不计入手牌上限。<br>③当你造成或受到伤害后，若你的“激鼓”牌数等于你的装备区牌数，则你可以摸X张牌（X为你的空置装备栏数）。",
+		old_dcjigu_info: "锁定技。" + [
+			"游戏开始时，你将所有手牌标记为“激鼓”。",
+			"你的“激鼓”牌不计入手牌上限。",
+			"当你造成或受到伤害后，若你的“激鼓”牌数等于你的装备区牌数，则你可以摸X张牌（X为你的空置装备栏数）。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_dc_liuli: "旧刘理",
 		old_dc_liuli_prefix: "旧",
@@ -31061,15 +31062,19 @@ const lmCharacter = {
 		old_yuechen: "旧乐綝",
 		old_yuechen_prefix: "旧",
 		old_dcporui: "破锐",
-		old_dcporui_info: "每轮限一次，其他角色的结束阶段，你可以弃置一张牌并选择一名此回合内失去过牌的其他角色，你视为对该角色依次使用X+1张【杀】，然后你交给其X张手牌。（X为你的体力值，手牌不足X张则全给）",
+		old_dcporui_info: "每轮限一次，其他角色的结束阶段，你可以弃置一张牌并选择一名此回合内失去过牌的其他角色，你视为对该角色依次使用X+1张【杀】，然后你交给其X张手牌。（X为你的体力值，手牌不足X张则全给）。",
 		old_dcgonghu: "共护",
-		old_dcgonghu_info: `锁定技。①当你于回合外失去基本牌后，若你本回合内失去基本牌的数量大于1，你将${get.poptip("old_dcporui")}改为每轮限两次。<br>②当你造成或受到伤害后，若你本回合内造成或受到的总伤害大于1，你删除${get.poptip("old_dcporui")}中的“，然后你交给其X张手牌”。<br>③当你使用红色基本牌/红色普通锦囊牌时，若你已发动过〖共护①〗和〖共护<br>②〗，则此牌不可被响应/可额外增加一个目标。`,
+		old_dcgonghu_info: "锁定技。" + [
+			`当你于回合外失去基本牌后，若你本回合内失去基本牌的数量大于1，你将${get.poptip("old_dcporui")}改为每轮限两次。`,
+			`当你造成或受到伤害后，若你本回合内造成或受到的总伤害大于1，你删除${get.poptip("old_dcporui")}中的“，然后你交给其X张手牌”。`,
+			"当你使用红色基本牌/红色普通锦囊牌时，若你已发动过〖共护①〗和〖共护②〗，则此牌不可被响应/可额外增加一个目标。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		//系列专属
 		old_hansong: "旧韩嵩",
 		old_hansong_prefix: "旧",
 		old_dcshuaiyan: "率言",
-		old_dcshuaiyan_info: "锁定技，其他角色手牌数变化后，若与你相等，你弃置其一张牌或摸一张牌。",
+		old_dcshuaiyan_info: "锁定技。其他角色手牌数变化后，若与你相等，你弃置其一张牌或摸一张牌。",
 
 		old_star_dingfeng: "旧星丁奉",
 		old_star_dingfeng_prefix: "旧|星",
@@ -31079,12 +31084,12 @@ const lmCharacter = {
 		old_star_fazheng: "旧星法正",
 		old_star_fazheng_prefix: "旧|星",
 		old_staranji: "谙计",
-		old_staranji_info: "锁定技，一名角色使用牌时，若此花色的牌本轮游戏使用的最少，则你摸一张牌。",
+		old_staranji_info: "锁定技。一名角色使用牌时，若此花色的牌本轮游戏使用的最少，则你摸一张牌。",
 
 		old_star_zhugejin: "旧星诸葛瑾",
 		old_star_zhugejin_prefix: "旧|星",
 		old_starzunjian: "尊谏",
-		old_starzunjian_info: "出牌阶段每种花色限一次，你可以弃置一种花色的所有手牌并令一名角色摸X张牌（X为你手牌中缺少的花色数），然后若其手牌数为全场唯一最多，其可以交给你至多两张手牌；若其体力值全场唯一最少，你可令其回复一点体力。",
+		old_starzunjian_info: "出牌阶段每种花色限一次，你可以弃置一种花色的所有手牌并令一名角色摸X张牌（X为你手牌中缺少的花色数），然后若其手牌数为全场唯一最多，其可以交给你至多两张手牌；若其体力值全场唯一最少，你可令其回复1点体力。",
 		old_starhongya: "弘雅",
 		old_starhongya_info: "每回合限两次，当你成为其他角色使用牌的目标时，你可以重铸一张比其使用的牌点数更大的手牌令其使用的牌对你无效；若你重铸的牌点数为你手牌中点数最大的牌，则你额外摸X张牌（X为你手牌中缺少的花色数）。",
 
@@ -31098,7 +31103,11 @@ const lmCharacter = {
 		old_caofang_prefix: "旧",
 		old_dczhimin: "置民",
 		old_dczhimin_tag: "民",
-		old_dczhimin_info: "锁定技。①每轮开始时，你选择至多X名其他角色（X为你的体力值上限），获得这些角色各自手牌中的随机一张牌。<br>②当你于你的回合外得到牌后，你将这些牌标记为“民”。<br>③当你失去“民”后，你将手牌补至体力上限。",
+		old_dczhimin_info: "锁定技。" + [
+			"每轮开始时，你选择至多X名其他角色（X为你的体力值上限），获得这些角色各自手牌中的随机一张牌。",
+			"当你于你的回合外获得牌后，你将这些牌标记为“民”。",
+			"当你失去“民”后，你将手牌补至体力上限。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_liufuren: "旧刘懿君",
 		old_liufuren_prefix: "旧",
@@ -31110,19 +31119,23 @@ const lmCharacter = {
 		old_dcjuanji: "狷急",
 		old_dcjuanji_info: "摸牌阶段开始时，你可以摸体力上限张牌；出牌阶段开始时，你可以失去1点体力，然后视为对一名角色使用一张【杀】；弃牌阶段开始时，你可以调整手牌至手牌上限，然后弃置一名角色区域里至多两张牌。",
 		old_dcrenshuang: "纫霜",
-		old_dcrenshuang_info: "锁定技，①你每轮首次进入濒死时，回复体力至1点并增加1点体力上限（至多以此法增加3点）。<br>②你脱离濒死时，复原武将牌并视为使用一张普通锦囊牌。（每种牌名每轮限一次）",
+		old_dcrenshuang_info: "锁定技。①你每轮首次进入濒死时，回复体力至1点并增加1点体力上限（至多以此法增加3点）。②你脱离濒死时，复原武将牌并视为使用一张普通锦囊牌。（每种牌名每轮限一次）。",
 
 		oldx_renwan: "旧任婉",
 		oldx_renwan_prefix: "旧",
 		oldx_dcjuanji: "狷急",
-		oldx_dcjuanji_info: "出牌阶段每项限一次，你可以：1.令你与一名其他角色各恢复X点体力，然后对你与其各造成X点伤害；2.获得至多X名其他角色各一张牌，然后你翻面；3.摸X张牌，然后你弃置一张牌（X为本回合此技能发动次数）。",
+		oldx_dcjuanji_info: "出牌阶段每项限一次，你可以：" + [
+			"令你与一名其他角色各回复X点体力，然后对你与其各造成X点伤害",
+			"获得至多X名其他角色各一张牌，然后你翻面",
+			"摸X张牌，然后你弃置一张牌（X为本回合此技能发动次数）",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 		oldx_dcrenshuang: "纫霜",
-		oldx_dcrenshuang_info: "锁定技，你的体力值变为1时，复原武将牌并令其他角色本轮对你使用的下一张牌无效，然后视为使用一张普通锦囊牌（每种牌名每轮限一次）。",
+		oldx_dcrenshuang_info: "锁定技。你的体力值变为1时，复原武将牌并令其他角色本轮对你使用的下一张牌无效，然后视为使用一张普通锦囊牌（每种牌名每轮限一次）。",
 
 		old_dc_tengfanglan: "旧滕芳兰",
 		old_dc_tengfanglan_prefix: "旧",
 		old_dcaichen: "哀尘",
-		old_dcaichen_info: "锁定技。若牌堆剩余数：大于80，当你每次发动〖落宠〗弃置你区域内的牌后，你摸两张牌；大于40，你跳过弃牌阶段；小于40，你不能响应♠牌。",
+		old_dcaichen_info: `锁定技。若牌堆剩余数：大于80，当你每次发动${get.poptip("dcluochong")}弃置你区域内的牌后，你摸两张牌；大于40，你跳过弃牌阶段；小于40，你不能响应♠牌。`,
 
 		old_liujinliupei: "旧刘衿刘佩",
 		old_liujinliupei_prefix: "旧",
@@ -31132,14 +31145,18 @@ const lmCharacter = {
 		old_pangfengyi: "旧庞凤衣",
 		old_pangfengyi_prefix: "旧",
 		old_dcyitong: "异瞳",
-		old_dcyitong_info: "锁定技。①游戏开始时，你记录一个花色。<br>②每回合〖异瞳〗记录花色的牌首次进入弃牌堆后，你从牌堆或弃牌堆获得与此花色不同的牌各一张。",
+		old_dcyitong_info: "锁定技。①游戏开始时，你记录一个花色。②每回合〖异瞳〗记录花色的牌首次进入弃牌堆后，你从牌堆或弃牌堆获得与此花色不同的牌各一张。",
 		old_dcpeiniang: "醅酿",
-		old_dcpeiniang_info: "①你可以将〖异瞳〗记录花色的牌当作【酒】使用（无任何次数限制）。<br>②其他角色处于濒死状态时，你可以对其使用【酒】（回复效果）。<br>③因你使用【酒】执行的体力回复效果至少令目标角色将体力值回复至1点。",
+		old_dcpeiniang_info: [
+			`你可以将${get.poptip("old_dcyitong")}记录花色的牌当作【酒】使用（无任何次数限制）。`,
+			"其他角色处于濒死状态时，你可以对其使用【酒】（回复效果）。",
+			"因你使用【酒】执行的体力回复效果至少令目标角色将体力值回复至1点。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_zhugejing: "旧诸葛京",
 		old_zhugejing_prefix: "旧",
 		old_dcpijian: "辟剑",
-		old_dcpijian_info: "锁定技，结束阶段，若你的“研作”牌数不小于存活人数，你可以弃置这些牌，对一名角色造成2点伤害。",
+		old_dcpijian_info: "锁定技。结束阶段，若你的“研作”牌数不小于存活人数，你可以弃置这些牌，对一名角色造成2点伤害。",
 
 		old_bailingyun: "旧柏灵筠",
 		old_bailingyun_prefix: "旧",
@@ -31154,9 +31171,13 @@ const lmCharacter = {
 		old_xurong: "旧徐荣",
 		old_xurong_prefix: "旧",
 		old_xionghuo: "凶镬",
-		old_xionghuo_info: "游戏开始时，你获得3个“暴戾”标记。出牌阶段，你可以交给一名其他角色一个“暴戾”标记。当你对有“暴戾”标记的其他角色造成伤害时，此伤害+1。有“暴戾”标记的其他角色的出牌阶段开始时，其移去所有“暴戾”标记并随机执行一项：1.受到1点火焰伤害且本回合不能对你使用【杀】；2.失去1点体力且本回合手牌上限-1；3.你随机获得其两张牌。",
+		old_xionghuo_info: "游戏开始时，你获得3枚“暴戾”标记。出牌阶段，你可以交给一名其他角色1枚“暴戾”标记。当你对有“暴戾”标记的其他角色造成伤害时，此伤害+1。有“暴戾”标记的其他角色的出牌阶段开始时，其移去所有“暴戾”标记并随机执行一项：" + [
+			"受到1点火焰伤害且本回合不能对你使用【杀】",
+			"失去1点体力且本回合手牌上限-1",
+			"你随机获得其两张牌",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 		old_shajue: "杀绝",
-		old_shajue_info: "锁定技，其他角色进入濒死状态时，你获得一个“暴戾”标记。然后若其体力值小于0，你获得使其进入濒死状态的牌。",
+		old_shajue_info: "锁定技。其他角色进入濒死状态时，你获得1枚“暴戾”标记。然后若其体力值小于0，你获得令其进入濒死状态的牌。",
 
 		old_yuanji: "旧袁姬",
 		old_yuanji_prefix: "旧",
@@ -31164,7 +31185,7 @@ const lmCharacter = {
 		old_dc_chenzhi: "旧新杀陈祗",
 		old_dc_chenzhi_prefix: "旧|新杀",
 		old_dcczchouxi: "仇隙",
-		old_dcczchouxi_info: "限定技，出牌阶段或受到伤害后，你可视为使用一张牌名字数至多为X的伤害牌（X为本轮此技能使用的次数），此牌可额外选择任意名本轮对你造成过伤害的角色为目标。当你弃置手牌时，若弃置手牌数大于等于当前你剩余手牌数，此技能视为未发动过。",
+		old_dcczchouxi_info: "限定技。出牌阶段或受到伤害后，你可视为使用一张牌名字数至多为X的伤害牌（X为本轮此技能使用的次数），此牌可额外选择任意名本轮对你造成过伤害的角色为目标。当你弃置手牌时，若弃置手牌数大于等于当前你剩余手牌数，此技能视为未发动过。",
 
 		old_v_guanyinping: "旧威关银屏",
 		old_v_guanyinping_prefix: "旧|威",
@@ -31174,19 +31195,23 @@ const lmCharacter = {
 		old_v_machao: "旧威马超",
 		old_v_machao_prefix: "旧|威",
 		old_dczhongtao: "众讨",
-		old_dczhongtao_info: "①出牌阶段限一次，你可以选择至多X+2种花色（X为你已损失的体力值），然后随机获得场上、弃牌堆或牌堆中你选择花色的各一张牌。<br>②当你于回合内使用三种类别的牌后，此技能视为未发动过。",
+		old_dczhongtao_info: "①出牌阶段限一次，你可以选择至多X+2种花色（X为你已损失的体力值），然后随机获得场上、弃牌堆或牌堆中你选择花色的各一张牌。②当你于回合内使用三种类别的牌后，此技能视为未发动过。",
 
 		old_v_zhangxingcai: "旧威张星彩",
 		old_v_zhangxingcai_prefix: "旧|威",
 		old_dchuangnu: "煌怒",
-		old_dchuangnu_info: "出牌阶段或受到伤害后，你可选择一项执行：1.弃置一名角色X张手牌；2.你视为使用一张无距离限制的【杀】；3.令一名角色本回合下次使用牌无效。执行后随机恢复X个装备栏，若恢复数不足对应数量则此技能失效至本回合结束。（X为此技能本回合发动的次数）",
+		old_dchuangnu_info: "出牌阶段或受到伤害后，你可选择一项执行：" + [
+			"弃置一名角色X张手牌",
+			"你视为使用一张无距离限制的【杀】",
+			"令一名角色本回合下次使用牌无效",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。执行后随机恢复X个装备栏，若恢复数不足对应数量则此技能失效至本回合结束。（X为此技能本回合发动的次数）。",
 		old_dcxiankuang: "贤贶",
 		old_dcxiankuang_info: "有角色非因使用失去基本牌进入弃牌堆后，你可废除一个装备栏并选择一项发动：1.获得此牌；2.令此角色摸你废除的装备栏数张牌。",
 
 		old_dc_sb_zhugeliang: "旧新杀谋诸葛亮",
 		old_dc_sb_zhugeliang_prefix: "旧|新杀谋",
 		old_dcsbguyi: "孤熠",
-		old_dcsbguyi_info: "锁定技，游戏开始时，你额外摸一张牌，并标记为“熠”；“熠”牌离开手牌区后，你观看牌堆顶X张牌，选择其中一张牌获得并标记为“熠”，然后以任意顺序放回牌堆顶（X为本轮触发此效果的次数且至多为7）；每轮结束时，若你为本轮造成伤害最高者，你摸一张牌并标记为“熠”。",
+		old_dcsbguyi_info: "锁定技。游戏开始时，你额外摸一张牌，并标记为“熠”；“熠”牌离开手牌区后，你观看牌堆顶X张牌，选择其中一张牌获得并标记为“熠”，然后以任意顺序放回牌堆顶（X为本轮触发此效果的次数且至多为7）；每轮结束时，若你为本轮造成伤害最高者，你摸一张牌并标记为“熠”。",
 
 		old_dc_sb_xunyu: "旧新杀谋荀彧",
 		old_dc_sb_xunyu_prefix: "旧|新杀谋",
@@ -31194,15 +31219,19 @@ const lmCharacter = {
 		old_dc_sb_luxun: "旧新杀谋陆逊",
 		old_dc_sb_luxun_prefix: "旧|新杀谋",
 		old_dcsbjunmou: "隽谋",
-		old_dcsbjunmou_info: "转换技。①游戏开始时，你可以转换此技能状态；<br>②一张牌结算结束后，若此牌的目标包括你，你可以摸一张牌并选择一张手牌，阳：此牌视为无次数限制的火【杀】；阴：重铸此牌并横置一名角色。",
+		old_dcsbjunmou_info: "转换技。①游戏开始时，你可以转换此技能状态。②一张牌结算结束后，若此牌的目标包括你，你可以摸一张牌并选择一张手牌，阳：此牌视为无次数限制的火【杀】；阴：重铸此牌并横置一名角色。",
 		old_dcsbzhanyan: "绽炎",
-		old_dcsbzhanyan_info: "限定技，出牌阶段，你可选择任意名横置的其他角色并摸等量张牌，然后这些角色同时展示一张手牌，你可弃置相同花色牌并对展示对应花色的角色各造成1点火焰伤害，若这些角色均受到伤害则重复此流程， 且此技能结算期间你每失去一张牌则摸一张牌。",
+		old_dcsbzhanyan_info: "限定技。出牌阶段，你可选择任意名横置的其他角色并摸等量张牌，然后这些角色同时展示一张手牌，你可弃置相同花色牌并对展示对应花色的角色各造成1点火焰伤害，若这些角色均受到伤害则重复此流程，且此技能结算期间你每失去一张牌则摸一张牌。",
 
 		old_dc_sb_hulie: "旧新杀谋胡烈",
 		old_dc_sb_hulie_prefix: "旧|新杀谋",
 		old_dcsbchuanyu: "传舆",
 		old_dcsbchuanyu_tag: "舆",
-		old_dcsbchuanyu_info: "①每轮开始时，你可摸一张牌然后交给一名角色一张牌，称为「舆」。<br>②每当「舆」因使用进入弃牌堆时，你可将其交给本轮未获得过「舆」的一名角色。<br>③每轮结束时，你可令本轮所有获得过「舆」的角色依次视为对你指定的一名角色使用【杀】(不限距离），然后弃置所有「舆」。",
+		old_dcsbchuanyu_info: [
+			"每轮开始时，你可摸一张牌然后交给一名角色一张牌，称为「舆」。",
+			"每当「舆」因使用进入弃牌堆时，你可将其交给本轮未获得过「舆」的一名角色。",
+			"每轮结束时，你可令本轮所有获得过「舆」的角色依次视为对你指定的一名角色使用【杀】（不限距离），然后弃置所有「舆」。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_dcsbyitou: "倚投",
 		old_dcsbyitou_info: "其他角色的出牌阶段开始时，若其手牌数为全场最多，你可将所有手牌交给该角色，直到你的下回合开始，该角色造成伤害后，你摸一张牌。",
 
@@ -31219,12 +31248,12 @@ const lmCharacter = {
 		old_dc_sb_dengai: "旧新杀谋邓艾",
 		old_dc_sb_dengai_prefix: "旧|新杀谋",
 		old_dcsbshijin: "恃矜",
-		old_dcsbshijin_info: "限定技，出牌阶段，若你本回合造成过伤害，你可以获得每种类型的牌各一张，且直到你的下个回合开始前，你受到伤害时防止之并摸一张牌。你的下个回合开始时，弃置所有【杀】和锦囊牌并失去等量体力，若你未因此失去体力，此技能视为未发动过。",
+		old_dcsbshijin_info: "限定技。出牌阶段，若你本回合造成过伤害，你可以获得每种类型的牌各一张，且直到你的下个回合开始前，你受到伤害时防止之并摸一张牌。你的下个回合开始时，弃置所有【杀】和锦囊牌并失去等量体力，若你未因此失去体力，此技能视为未发动过。",
 
 		old_dc_sb_guanyu: "旧新杀谋关羽",
 		old_dc_sb_guanyu_prefix: "旧|新杀谋",
 		old_dcsbguanwu: "冠武",
-		old_dcsbguanwu_info: "锁定技。①回合开始时，你从场上、牌堆或弃牌堆中获得【青龙偃月刀】。<br>②当你于一轮内每使用两张伤害牌时，本轮你的【杀】伤害+1。",
+		old_dcsbguanwu_info: "锁定技。①回合开始时，你从场上、牌堆或弃牌堆中获得【青龙偃月刀】。②当你于一轮内每使用两张伤害牌时，本轮你的【杀】伤害+1。",
 		old_dcsbweishi: "威势",
 		old_dcsbweishi_info: "每回合每项限一次，1.当你成为其他角色使用非伤害牌的目标后，你可以弃置半数手牌（向上取整），令此牌对你无效；2.当其他角色对你使用的伤害牌结算结束后，你可以摸两张伤害牌，然后可以对其使用一张【杀】。",
 		old_dcsbjuao: "倨傲",
@@ -31233,20 +31262,20 @@ const lmCharacter = {
 		old_dc_sb_xusheng: "旧新杀谋徐盛",
 		old_dc_sb_xusheng_prefix: "旧|新杀谋",
 		old_dcsbqinqiang: "勤强",
-		old_dcsbqinqiang_info: "每回合每项限一次，你使用手牌时，可选择一项：1.令此牌伤害+X；2.摸X张牌。（X为你本回合使用与此牌连续同颜色的牌数）",
+		old_dcsbqinqiang_info: "每回合每项限一次，你使用手牌时，可选择一项：1.令此牌伤害+X；2.摸X张牌。（X为你本回合使用与此牌连续同颜色的牌数）。",
 
 		old_wu_huangfusong: "旧武皇甫嵩",
 		old_wu_huangfusong_prefix: "旧|武",
 		old_dclianjie: "连捷",
 		old_dclianjie_info: "你使用手牌指定目标后，若此牌点数不大于你的所有手牌，你可令一名角色将其一张点数最小的手牌置于牌堆底，然后你将手牌摸至体力上限，以此法获得的牌本回合无距离次数限制（每个点数每回合限摸一次，无点数视为0）。",
 		old_dcjiangxian: "将贤",
-		old_dcjiangxian_info: "限定技，出牌阶段，你可以获得以下效果直到本回合结束：当你使用因〖连捷〗获得的牌造成伤害时，此伤害+X（X为你本回合造成伤害的次数且至多为5）。若如此做，本回合结束后你失去〖连捷〗或〖朝镇〗。",
+		old_dcjiangxian_info: `限定技。出牌阶段，你可以获得以下效果直到本回合结束：当你使用因${get.poptip("old_dclianjie")}获得的牌造成伤害时，此伤害+X（X为你本回合造成伤害的次数且至多为5）。若如此做，本回合结束后你失去${get.poptip("old_dclianjie")}或${get.poptip("dcchaozhen")}。`,
 
 		old_wu_guanyu: "旧武关羽",
 		old_wu_guanyu_prefix: "旧|武",
 		old_dcjuewu: "绝武",
 		old_dcjuewu_two: "2点",
-		old_dcjuewu_info: `你可以将一张点数为2的牌当任意伤害类牌使用（包括${get.poptip("shuiyanqijuny")}）。<br>②当你得到其他角色区域内的牌后，你令这些牌的点数均视为2直到你失去这些牌。`,
+		old_dcjuewu_info: `你可以将一张点数为2的牌当任意伤害类牌使用（包括${get.poptip("shuiyanqijuny")}）。②当你获得其他角色区域内的牌后，你令这些牌的点数均视为2直到你失去这些牌。`,
 		old_dcwuyou: "灵显",
 		old_dcwuyou_info: "其他角色的出牌阶段限一次，其可以交给你一张手牌，然后你可以声明一个非装备牌的牌名（包括【水淹七军】）并交给其一张手牌，令此牌的牌名与属性视为与你选择的相同。",
 		old_dcyixian: "义贤",
@@ -31255,7 +31284,11 @@ const lmCharacter = {
 		old_wu_zhugeliang: "旧武诸葛亮",
 		old_wu_zhugeliang_prefix: "旧|武",
 		old_dcqingshi: "情势",
-		old_dcqingshi_info: "当你于出牌阶段使用牌时，若你手牌中有同名牌，你可以选择一项：1.令此牌对其中一个目标角色造成的伤害+1；2.令任意名其他角色各摸一张牌；3.摸X张牌，然后【情势】于本回合失效（X为你的体力值）。",
+		old_dcqingshi_info: "当你于出牌阶段使用牌时，若你手牌中有同名牌，你可以选择一项：" + [
+			"令此牌对其中一个目标角色造成的伤害+1",
+			"令任意名其他角色各摸一张牌",
+			"摸X张牌，然后【情势】于本回合失效（X为你的体力值）",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 		old_dczhizhe: "智哲",
 		old_dczhizhe_clear: "invisible",
 		old_dczhizhe_info: "限定技。出牌阶段，你可以选择一张手牌中的非装备牌并复制之。该复制牌不计入你的手牌上限，且当你使用或打出此牌结算结束后，你获得之，然后你本回合不能再使用或打出此牌。",
@@ -31263,7 +31296,7 @@ const lmCharacter = {
 		old_wu_lukang: "旧武陆抗",
 		old_wu_lukang_prefix: "旧|武",
 		oldx_dcshenduan: "审断",
-		oldx_dcshenduan_info: "①你发起拼点或成为拼点的目标时，可弃置一张牌，然后用牌堆中点数最大的牌拼点。<br>②有角色拼点后，你与本次用K拼点的角色各摸一张牌堆中点数最小的牌，赢的角色将其拼点牌置于牌堆底。",
+		oldx_dcshenduan_info: "①你发起拼点或成为拼点的目标时，可弃置一张牌，然后用牌堆中点数最大的牌拼点。②有角色拼点后，你与本次用K拼点的角色各摸一张牌堆中点数最小的牌，赢的角色将其拼点牌置于牌堆底。",
 		oldx_dckegou: "克构",
 		oldx_dckegou_info: "出牌阶段限一次或你使用或打出过牌且不为你的回合结束时，你可与一名其他角色拼点。若你赢，你获得牌堆中X个不同较小点数的牌各一张（X为拼点牌点数的差值且最多为3）；若你没赢，其视为对你使用一张【杀】，然后你可以继续与其拼点并重复上述流程。",
 
@@ -31276,12 +31309,12 @@ const lmCharacter = {
 		old_dcduorui_effect_bg: "锐",
 		old_dcduorui_info: "你对其他角色造成伤害时，你可以选择一项：1.废除其一个装备栏直到你的下个出牌阶段开始或你死亡；2.令其当前拥有的一个技能失效直到你的下个出牌阶段开始或你死亡（锁定技，觉醒技，主公技，隐匿技等特殊技能除外）。",
 		old_dczhiti: "止啼",
-		old_dczhiti_info: "锁定技，摸牌阶段你多摸X张牌（X为场上所有被废除的装备栏数）；其他角色弃牌阶段结束时，若其有被废除的装备栏，你弃置其区域内等量张牌。",
+		old_dczhiti_info: "锁定技。摸牌阶段你多摸X张牌（X为场上所有被废除的装备栏数）；其他角色弃牌阶段结束时，若其有被废除的装备栏，你弃置其区域内等量张牌。",
 
 		old_dc_shen_sunquan: "旧新杀神孙权",
 		old_dc_shen_sunquan_prefix: "旧|新杀|神",
 		old_dccangming: "沧溟",
-		old_dccangming_info: "锁定技，分发初始手牌后，你令所有角色将手牌置于武将牌上，称为“溟”。有牌进入“溟”时，每包含一个类别，你摸一张牌。一名角色受到伤害后或回合开始时，获得其武将牌上的所有“溟”。",
+		old_dccangming_info: "锁定技。分发初始手牌后，你令所有角色将手牌置于武将牌上，称为“溟”。有牌进入“溟”时，每包含一个类别，你摸一张牌。一名角色受到伤害后或回合开始时，获得其武将牌上的所有“溟”。",
 		old_dcchouxi: "筹汐",
 		old_dcchouxi_info: "出牌阶段，你可将一张牌当作“溟”中的一张基本牌或普通锦囊牌使用（每种牌名每回合限一次），以此法使用牌无距离次数限制。",
 		old_dcjichao: "激潮",
@@ -31306,7 +31339,11 @@ const lmCharacter = {
 		old_qiaogong: "旧桥公",
 		old_qiaogong_prefix: "旧",
 		old_yizhu: "遗珠",
-		old_yizhu_info: "①游戏开始时与结束阶段，你摸X张牌，然后将两张牌随机插入牌堆前2X张牌的位置中，称为“遗珠”（X为场上角色数且至多为4，选择牌的牌名对其他角色可见）。<br>②当有其他角色使用“遗珠”指定唯一目标时，你可以选择一项：1.增加一个目标；2.取消此目标，增加一个目标。然后移除此牌对应的“遗珠”记录并摸一张牌。<br>③当有“遗珠”牌进入弃牌堆后，你摸一张牌并清除对应的“遗珠”标记。",
+		old_yizhu_info: [
+			"游戏开始时与结束阶段，你摸X张牌，然后将两张牌随机插入牌堆前2X张牌的位置中，称为“遗珠”（X为场上角色数且至多为4，选择牌的牌名对其他角色可见）。",
+			"当有其他角色使用“遗珠”指定唯一目标时，你可以选择一项：1.增加一个目标；2.取消此目标，增加一个目标。然后移除此牌对应的“遗珠”记录并摸一张牌。",
+			"当有“遗珠”牌进入弃牌堆后，你摸一张牌并清除对应的“遗珠”标记。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_gonghuan: "共患",
 		old_gonghuan_info: "锁定技。每回合限一次，一名其他角色受到伤害时，若其拥有“姻”标记且其体力值小于你，则你将伤害转移给自己。此伤害结算结束后，若你与其体力值相等，则你与其移去“姻”标记。",
 
@@ -31314,17 +31351,17 @@ const lmCharacter = {
 		old_sp_xinpi_prefix: "旧|信",
 		old_spyinju: "引裾",
 		old_spyinju2: "引裾",
-		old_spyinju_info: "出牌阶段限一次，你可令一名其他角色选择一项：①对你使用一张【杀】。<br>②跳过其下个回合的出牌阶段和弃牌阶段。",
+		old_spyinju_info: "出牌阶段限一次，你可令一名其他角色选择一项：①对你使用一张【杀】。②跳过其下个回合的出牌阶段和弃牌阶段。",
 
 		old_wujing: "旧吴景",
 		old_wujing_prefix: "旧",
 		old_liubing: "流兵",
-		old_liubing_info: "锁定技。①当你声明使用【杀】后，若此牌是你本回合使用的第一张有唯一对应实体牌的【杀】，则你将此牌的花色改为♦。<br>②其他角色于其出牌阶段内使用的非转化黑色杀结算结束后，若此【杀】未造成伤害，则你获得之。",
+		old_liubing_info: "锁定技。①当你声明使用【杀】后，若此牌是你本回合使用的第一张有唯一对应实体牌的【杀】，则你将此牌的花色改为♦。②其他角色于其出牌阶段内使用的非转化黑色杀结算结束后，若此【杀】未造成伤害，则你获得之。",
 
 		old_sp_wangshuang: "旧勇王双",
 		old_sp_wangshuang_prefix: "旧|勇",
 		old_shanxie: "擅械",
-		old_shanxie_info: "①出牌阶段限一次，你可选择一项：⒈从牌堆中获得一张武器牌。⒉获得一名其他角色装备区内的一张武器牌并使用，然后其将一张手牌当做【杀】对你使用。<br>②当其他角色使用【闪】响应你使用的【杀】时，若此【闪】没有点数或点数不大于你攻击范围的二倍，则你令此【闪】无效。",
+		old_shanxie_info: "①出牌阶段限一次，你可选择一项：1.从牌堆中获得一张武器牌。2.获得一名其他角色装备区内的一张武器牌并使用，然后其将一张手牌当做【杀】对你使用。②当其他角色使用【闪】响应你使用的【杀】时，若此【闪】没有点数或点数不大于你攻击范围的二倍，则你令此【闪】无效。",
 
 		old_wangling: "旧王凌",
 		old_wangling_prefix: "旧",
@@ -31334,32 +31371,46 @@ const lmCharacter = {
 		old_guxuan: "孤悬",
 		old_guxuan_info: "当你成为其他角色使用锦囊牌的目标后，你可以弃置自己一个区域内的所有牌，然后选择弃置至多等量名其他角色对应区域内的各一张牌。",
 		old_juejin: "绝烬",
-		old_juejin_info: `${get.poptip("rule_chihengji")}。限定技，出牌阶段或当你进入濒死状态时，你可以选择X项执行：①回复X点体力；<br>②摸X张牌；<br>③手牌上限+X；<br>④对一名其他角色造成X点火焰伤害（X为你脱离濒死状态的次数，至多为4，至少为1）。然后你可以发动一次${get.poptip("old_huitian")}。`,
+		old_juejin_info: `${get.poptip("rule_chihengji")}。限定技。出牌阶段或当你进入濒死状态时，你可以选择X项执行：` + [
+			"回复X点体力。",
+			"摸X张牌。",
+			"手牌上限+X。",
+			`对一名其他角色造成X点火焰伤害（X为你脱离濒死状态的次数，至多为4，至少为1）。然后你可以发动一次${get.poptip("old_huitian")}。`,
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_huitian: "回天",
-		old_huitian_info: "每轮限一次，结束阶段，若你本回合使用【杀】造成过伤害且当前体力值小于等于2，你可以获得一个额外回合且你于该额外回合内：①摸牌阶段的摸牌数+2；<br>②使用【杀】无次数限制且【杀】造成的伤害+1.每轮开始时，若你发动“回天”的次数大于2，你死亡。",
+		old_huitian_info: "每轮限一次，结束阶段，若你本回合使用【杀】造成过伤害且当前体力值小于等于2，你可以获得一个额外回合且你于该额外回合内：①摸牌阶段的摸牌数+2。②使用【杀】无次数限制且【杀】造成的伤害+1。每轮开始时，若你发动“回天”的次数大于2，你死亡。",
 		old_xingzhen: "星阵",
-		old_xingzhen_info: "出牌阶段限一次，你可以观看牌堆顶的Y张牌（Y为你的体力上限且至多为7），你可以用手牌中的任意张牌与其中的任意张牌交换；然后选择一名其他角色角色，令其选择一项：①展示牌堆顶Y张牌；<br>②展示你的手牌。展示后，你可以将展示牌中的【杀】依次对其使用。",
+		old_xingzhen_info: "出牌阶段限一次，你可以观看牌堆顶的Y张牌（Y为你的体力上限且至多为7），你可以用手牌中的任意张牌与其中的任意张牌交换；然后选择一名其他角色，令其选择一项：①展示牌堆顶Y张牌。②展示你的手牌。展示后，你可以将展示牌中的【杀】依次对其使用。",
 
 		oldx_mb_shen_jiangwei: "旧手杀神姜维",
 		oldx_mb_shen_jiangwei_prefix: "旧|手杀神",
 		oldx_juejin: "绝烬",
-		oldx_juejin_info: `${get.poptip("rule_chihengji")}。限定技，出牌阶段或当你进入濒死状态时，你可以选择X项执行：①回复X点体力；<br>②摸X张牌；<br>③体力上限+X；<br>④对一名其他角色造成X点雷电伤害（X为你脱离濒死状态的次数，至多为4，至少为1）。然后你可以发动一次${get.poptip("old_huitian")}。若你未使用此技能执行过选项，则你进入濒死状态后减一点体力上限并将体力回复至一点。`,
+		oldx_juejin_info: `${get.poptip("rule_chihengji")}。限定技。出牌阶段或当你进入濒死状态时，你可以选择X项执行：` + [
+			"回复X点体力。",
+			"摸X张牌。",
+			"体力上限+X。",
+			`对一名其他角色造成X点雷电伤害（X为你脱离濒死状态的次数，至多为4，至少为1）。然后你可以发动一次${get.poptip("old_huitian")}。若你未使用此技能执行过选项，则你进入濒死状态后减1点体力上限并将体力回复至1点。`,
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		oldx_xingzhen: "星阵",
-		oldx_xingzhen_info: "牌堆顶的7张牌始终对你可见，你的回合外，你可以如手牌般使用或打出其中的基本牌，你的回合内，你可以如手牌般使用或打出其中的锦囊牌。",
+		oldx_xingzhen_info: "牌堆顶的七张牌始终对你可见，你的回合外，你可以如手牌般使用或打出其中的基本牌，你的回合内，你可以如手牌般使用或打出其中的锦囊牌。",
 
 		//移动版
 		old_shichangshi: "旧十常侍",
 		old_shichangshi_prefix: "旧",
 		old_mbdanggu: "党锢",
-		old_mbdanggu_info: "锁定技，①游戏开始时，你获得十张“常侍”牌，然后你进行一次结党。②当你修整结束后，你进行一次结党并摸两张牌。③若你有亮出的“常侍”牌，你视为拥有这些牌的技能。",
+		old_mbdanggu_info: "锁定技。" + [
+			"游戏开始时，你获得十张“常侍”牌，然后你进行一次结党。",
+			"当你修整结束后，你进行一次结党并摸两张牌。",
+			"若你有亮出的“常侍”牌，你视为拥有这些牌的技能。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_mbdanggu_faq: "关于结党",
-		old_mbdanggu_faq_info: "<br>系统随机选择一张未亮出过的“常侍”牌，然后选择四张未亮出过的“常侍”牌。你观看前者，然后从后者中选择一名认可前者的“常侍”牌。然后若此时不为双将模式，你将这两张武将牌作为你的武将牌（不移除原有技能）；否则你获得这两张武将牌上的技能。",
+		old_mbdanggu_faq_info: "系统随机选择一张未亮出过的“常侍”牌，然后选择四张未亮出过的“常侍”牌。你观看前者，然后从后者中选择一名认可前者的“常侍”牌。然后若此时不为双将模式，你将这两张武将牌作为你的武将牌（不移除原有技能）；否则你获得这两张武将牌上的技能。",
 		old_mbdanggu_faq2: "关于认可",
-		old_mbdanggu_faq2_info: "<br>双向不认可常侍为固定组合：<br><li>郭胜、段珪<br><li>韩悝、毕岚<br>单向不认可常侍为系统随机分配。<br>每次结党至多存在一张不认可主将的常侍牌，且若此次结党仅有一张常侍牌，则不会存在不认可情况。",
+		old_mbdanggu_faq2_info: "双向不认可常侍为固定组合：<li>郭胜、段珪<li>韩悝、毕岚单向不认可常侍为系统随机分配。每次结党至多存在一张不认可主将的常侍牌，且若此次结党仅有一张常侍牌，则不会存在不认可情况。",
 		old_mbmowang: "殁亡",
-		old_mbmowang_info: "锁定技，①当你死亡前，若你有未亮出的“常侍”牌且体力上限大于0，你将死亡改为修整至你的下个回合开始前，然后你复原武将牌，且不于此次死亡事件中进行展示身份牌、检测游戏胜利条件与执行奖惩的流程。②回合结束后，你死亡。",
+		old_mbmowang_info: "锁定技。①当你死亡前，若你有未亮出的“常侍”牌且体力上限大于0，你将死亡改为修整至你的下个回合开始前，然后你复原武将牌，且不于此次死亡事件中进行展示身份牌、检测游戏胜利条件与执行奖惩的流程。②回合结束后，你死亡。",
 		old_mbmowang_faq: "关于修整",
-		old_mbmowang_faq_info: "<br>将武将牌移出游戏（视为你存活）。当该角色修整结束，其移回游戏。",
+		old_mbmowang_faq_info: "将武将牌移出游戏（视为你存活）。当该角色修整结束，其移回游戏。",
 		old_scs_zhaozhong: "赵忠",
 		old_scschiyan: "鸱咽",
 		old_scschiyan_info: "①当你使用【杀】指定目标后，你可以将其至多两张牌置于其武将牌上，然后其于当前回合结束时获得这些牌。②当你因执行【杀】的效果对一名角色造成伤害时，若该角色的手牌数和装备区内的牌数均不大于你，此伤害+1。",
@@ -31376,57 +31427,79 @@ const lmCharacter = {
 		old_mbfutu: "浮图",
 		old_mbfutu_info: "①一名角色的回合结束时，若你本回合造成的伤害值/令任意角色回复的体力值为全场最高，你将牌堆顶首张黑色/红色牌置于武将牌上，称为“业”。②你受到伤害时，可以弃置一张“业”并防止此伤害。",
 		old_mbjingtu: "净土",
-		old_mbjingtu_info: `限定技，出牌阶段，你可选择一项：1.获得所有黑色“业”并对一名角色造成等量伤害；2.获得所有红色“业”，令一名角色增加等量点体力上限并恢复等量体力；3.${get.poptip("rule_beishui")}，两种颜色的“业”数量相同。然后你失去${get.poptip("old_mbfutu")}并获得${get.poptip("old_mbfozong")}。`,
+		old_mbjingtu_info: "限定技。出牌阶段，你可选择一项：" + [
+			"获得所有黑色“业”并对一名角色造成等量伤害",
+			"获得所有红色“业”，令一名角色增加等量点体力上限并回复等量体力",
+			`${get.poptip("rule_beishui")}，两种颜色的“业”数量相同`,
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + `。然后你失去${get.poptip("old_mbfutu")}并获得${get.poptip("old_mbfozong")}。`,
 		old_mbjiebian: "劫辩",
-		old_mbjiebian_info: "一名角色的出牌阶段结束时，若本阶段没有角色受到过伤害，你可与当前回合角色或体力值最低的角色拼点（你因此拼点时可以使用“业”进行拼点），若你赢，你选择一项：1.对没赢的角色造成1点伤害；2.令没赢的角色恢复1点体力并摸一张牌，然后获得其至多两张牌。",
+		old_mbjiebian_info: "一名角色的出牌阶段结束时，若本阶段没有角色受到过伤害，你可与当前回合角色或体力值最低的角色拼点（你因此拼点时可以使用“业”进行拼点），若你赢，你选择一项：1.对没赢的角色造成1点伤害；2.令没赢的角色回复1点体力并摸一张牌，然后获得其至多两张牌。",
 		old_mbfozong: "佛宗",
-		old_mbfozong_info: `锁定技，与你因${get.poptip("old_mbjingtu")}获得的牌颜色相同的手牌不计入手牌上限，造成的伤害值和恢复值+1。`,
+		old_mbfozong_info: `锁定技。与你因${get.poptip("old_mbjingtu")}获得的牌颜色相同的手牌不计入手牌上限，造成的伤害值和回复值+1。`,
 
 		old_mb_liuhui: "旧数刘徽",
 		old_mb_liuhui_prefix: "旧|数",
 		old_mbgeyuan: "割圆",
-		old_mbgeyuan_info: "当你使用点数为X的牌时（X为圆周率中小数点后第一位的值），你可以摸Y张牌并令X改为后移一位的值（Y为你本技能发动的次数+1)。",
+		old_mbgeyuan_info: "当你使用点数为X的牌时（X为圆周率中小数点后第一位的值），你可以摸Y张牌并令X改为后移一位的值（Y为你本技能发动的次数+1）。",
 		old_mbchongcha: "重差",
-		old_mbchongcha_info: "①你的点数大于等于10的牌不计入手牌上限，且使用时视为满足〖割圆〗中的点数0。<br>②出牌阶段限一次，你可以弃置一张牌，令〖割圆〗中的X改为后移一位的值。",
+		old_mbchongcha_info: `①你的点数大于等于10的牌不计入手牌上限，且使用时视为满足${get.poptip("old_mbgeyuan")}中的点数0。②出牌阶段限一次，你可以弃置一张牌，令${get.poptip("old_mbgeyuan")}中的X改为后移一位的值。`,
 
 		old_mb_sunquan: "旧SP孙权",
 		old_mb_sunquan_prefix: "旧|SP",
 		old_mb_chulie: "出猎",
 		old_mb_chulie_info: "游戏开始时，你为【雕弓】从黑桃、梅花、红桃、方块中选择一个花色。",
 		old_mb_shehu: "射虎",
-		old_mb_shehu_info: "准备阶段，你可以令一名角色装备或升级【雕弓】。出牌阶段限一次，你可以视为对一名其他角色使用X张【杀】。（X为【雕引】的升级次数）",
+		old_mb_shehu_info: "准备阶段，你可以令一名角色装备或升级【雕弓】。出牌阶段限一次，你可以视为对一名其他角色使用X张【杀】。（X为【雕引】的升级次数）。",
 
 		old_mb_caomao: "旧手杀曹髦",
 		old_mb_caomao_prefix: "旧|手杀",
 		old_mbqianlong: "潜龙",
-		old_mbqianlong_info: `${get.poptip("rule_chihengji")}。①游戏开始时，你获得20枚“道心”标记。<br>②当你得到牌后/受到1点伤害后/造成1点伤害后，你获得5/10/15枚“道心”（上限为99枚）。<br>③若你的“道心”数不小于25/50/75/99，你视为拥有${get.poptip("mbcmqingzheng")}/${get.poptip("mbcmjiushi")}/${get.poptip("old_mbcmfangzhu")}/${get.poptip("old_mbjuejin")}。`,
+		old_mbqianlong_info: `${get.poptip("rule_chihengji")}。` + [
+			"游戏开始时，你获得20枚“道心”标记。",
+			"当你获得牌后/受到1点伤害后/造成1点伤害后，你获得5/10/15枚“道心”（上限为99枚）。",
+			`若你的“道心”数不小于25/50/75/99，你视为拥有${get.poptip("mbcmqingzheng")}/${get.poptip("mbcmjiushi")}/${get.poptip("old_mbcmfangzhu")}/${get.poptip("old_mbjuejin")}。`,
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_mbcmfangzhu: "放逐",
-		old_mbcmfangzhu_info: `${get.poptip("rule_chihengji")}。出牌阶段限一次，你可以选择一名其他角色，选择一项：⒈令其不能使用手牌中的非锦囊牌直到其回合结束；⒉令其所有非Charlotte技能失效直到其回合结束。`,
+		old_mbcmfangzhu_info: `${get.poptip("rule_chihengji")}。出牌阶段限一次，你可以选择一名其他角色，选择一项：1.令其不能使用手牌中的非锦囊牌直到其回合结束；2.令其所有非Charlotte技能失效直到其回合结束。`,
 		old_mbjuejin: "决进",
-		old_mbjuejin_info: `${get.poptip("rule_chihengji")}，限定技。出牌阶段，你可以令所有角色依次将体力调整至1并获得X点护甲（X为一名角色以此法减少的体力值且你以此法获得的护甲数额外+2）。然后你将牌堆、弃牌堆、场上及所有角色手牌中的【闪】、【桃】和【酒】移出游戏且增加全局技能“${get.poptip({
+		old_mbjuejin_info: `${get.poptip("rule_chihengji")}。限定技。出牌阶段，你可以令所有角色依次将体力调整至1并获得X点护甲（X为一名角色以此法减少的体力值且你以此法获得的护甲数额外+2）。然后你将牌堆、弃牌堆、场上及所有角色手牌中的【闪】、【桃】和【酒】移出游戏且增加全局技能“${get.poptip({
 			id: "juejin_xiangsicunwei",
 			name: "向死存魏",
 			type: "character",
 			info: "当有牌进入弃牌堆后，系统将这些牌中的【闪】、【桃】和【酒】移出游戏。",
 		})}”。`,
 		old_mbweitong: "卫统",
-		old_mbweitong_info: `${get.poptip("rule_chihengji")}，主公技。游戏开始时，若你有${get.poptip("old_mbqianlong")}且场上有其他魏势力角色，则你获得x枚“道心”标记（x为其他魏势力角色数*20）。`,
+		old_mbweitong_info: `${get.poptip("rule_chihengji")}。主公技。游戏开始时，若你有${get.poptip("old_mbqianlong")}且场上有其他魏势力角色，则你获得X枚“道心”标记（X为其他魏势力角色数*20）。`,
 
 		old_mb_cuilingyi: "旧手杀崔令仪",
 		old_mb_cuilingyi_ab: "旧手杀崔芙",
 		old_mb_cuilingyi_prefix: "旧|手杀",
 		old_mbxishang: "袭裳",
-		old_mbxishang_info: `锁定技，①游戏开始时，你选择本局形象并获得${get.poptip("old_mbweizhuang")}。<br>②你不因摸牌而获得牌时，明置之。`,
+		old_mbxishang_info: `锁定技。①游戏开始时，你选择本局形象并获得${get.poptip("old_mbweizhuang")}。②你不因摸牌而获得牌时，明置之。`,
 		old_mbxishang_append: `<span style="font-family:yuanli">明置牌：一名角色装备区和判定区的牌都是明置牌，但是一名角色的明置牌不包括其判定区的牌`,
 		faceup_tag: "明置牌",
 		old_mbweizhuang: "褽装",
 		old_mbweizhuang_info: `此技能效果根据你的形象发生变化：${get.poptip("old_mbweizhuang_guidianx")}${get.poptip("old_mbweizhuang_dongjiaox")}${get.poptip("old_mbweizhuang_xiugex")}。`,
 		old_mbweizhuang_guidianx: "桂殿",
-		old_mbweizhuang_guidianx_info: `①有明置牌的角色的结束阶段，你可令以下一个数值-1并发动${get.poptip("mbcaiqiu")}：1.摸牌阶段摸牌数；2.出【杀】次数；3.手牌上限；4.体力值。<br>②每局游戏限X+1次，每X+1张牌被明置后，你令以上一项数值+1（X为游戏人数）。`,
+		old_mbweizhuang_guidianx_info: `①有明置牌的角色的结束阶段，你可令以下一个数值-1并发动${get.poptip("mbcaiqiu")}：` + [
+			"摸牌阶段摸牌数",
+			"出【杀】次数",
+			"手牌上限",
+			"体力值",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。②每局游戏限X+1次，每X+1张牌被明置后，你令以上一项数值+1（X为游戏人数）。",
 		old_mbweizhuang_dongjiaox: "东郊",
-		old_mbweizhuang_dongjiaox_info: `若你的明置牌包含类型数不小于：1，你使用基本牌数值+1；2，你使用锦囊牌指定目标后，可以获得其中一个目标一张牌；3，每回合每名角色限一次，你使用装备牌结算结束后，可以令一名有明置牌的角色摸两张牌。`,
+		old_mbweizhuang_dongjiaox_info: "若你的明置牌包含类型数不小于：" + [
+			"你使用基本牌数值+1",
+			"你使用锦囊牌指定目标后，可以获得其中一个目标一张牌",
+			"每回合每名角色限一次，你使用装备牌结算结束后，可以令一名有明置牌的角色摸两张牌",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 		old_mbweizhuang_xiugex: "绣阁",
-		old_mbweizhuang_xiugex_info: `①每回合每项各限一次，你可以弃置一张指定副类别的牌并视为使用一张无次数限制的对应牌，此牌结算结束后获得一张与弃置牌花色相同的牌：1.武器牌，【杀】；2.防具牌，【闪】；3.防御坐骑牌，【桃】；4.进攻坐骑牌，【酒】。<br>②若你的明置牌包含四种花色，将此技能的“弃置”改为“展示”。`,
+		old_mbweizhuang_xiugex_info: "①每回合每项各限一次，你可以弃置一张指定副类别的牌并视为使用一张无次数限制的对应牌，此牌结算结束后获得一张与弃置牌花色相同的牌：" + [
+			"武器牌，【杀】",
+			"防具牌，【闪】",
+			"防御坐骑牌，【桃】",
+			"进攻坐骑牌，【酒】",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。②若你的明置牌包含四种花色，将此技能的“弃置”改为“展示”。",
 
 		old_mb_mengda: "旧手杀孟达",
 		old_mb_mengda_prefix: "旧|手杀",
@@ -31436,7 +31509,11 @@ const lmCharacter = {
 		old_mb_caocao: "旧手杀SP曹操",
 		old_mb_caocao_prefix: "旧|手杀SP",
 		old_mblingfa: "令法",
-		old_mblingfa_info: `①第一轮开始时，你可令本轮其他角色使用【杀】时，其需弃置一张牌，否则你对其造成1点伤害。<br>②第二轮游戏开始时，你可令本轮其他角色使用【桃】结算结束后，其需交给你一张牌，否则你对其造成1点伤害。<br>③非前两轮游戏开始时，你失去〖令法〗并获得${get.poptip("sbjianxiong")}。`,
+		old_mblingfa_info: [
+			"第一轮开始时，你可令本轮其他角色使用【杀】时，其需弃置一张牌，否则你对其造成1点伤害。",
+			"第二轮游戏开始时，你可令本轮其他角色使用【桃】结算结束后，其需交给你一张牌，否则你对其造成1点伤害。",
+			`非前两轮游戏开始时，你失去〖令法〗并获得${get.poptip("sbjianxiong")}。`,
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_wuke: "旧吴珂",
 		old_wuke_prefix: "旧",
@@ -31455,21 +31532,25 @@ const lmCharacter = {
 		old_friend_xushu: "旧友徐庶",
 		old_friend_xushu_prefix: "旧|友",
 		old_friendxiaxing: "侠行",
-		old_friendxiaxing_info: "游戏开始时，你获得并使用【玄剑】；当【玄剑】进入弃牌堆时，你可以移除1个“启诲”标记并获得之。",
+		old_friendxiaxing_info: "游戏开始时，你获得并使用【玄剑】；当【玄剑】进入弃牌堆时，你可以移除1枚“启诲”标记并获得之。",
 
 		old_hefei_zhangliao: "旧骥张辽",
 		old_hefei_zhangliao_prefix: "旧|骥",
 		old_hefeichonglei: "冲垒",
-		old_hefeichonglei_info: "锁定技，你的出牌阶段内：①你响应其他角色使用的牌后，或你使用的牌被其他角色响应后，获得其一张牌。<br>②其他角色不处于濒死状态时，所有非【杀】手牌只能当作【闪】使用或打出。",
+		old_hefeichonglei_info: "锁定技。你的出牌阶段内：①你响应其他角色使用的牌后，或你使用的牌被其他角色响应后，获得其一张牌。②其他角色不处于濒死状态时，所有非【杀】手牌只能当作【闪】使用或打出。",
 		old_hefeidangshi: "荡势",
-		old_hefeidangshi_info: "当你使用伤害牌结算结束后，你可令一名其他目标角色选择一项：1.对你使用一张非转化、非虚拟且与此牌牌名相同的伤害牌；2.弃置X张牌（X为所有角色本轮选择此项的次数且至少为1）；3.受到你造成的1点伤害。若其选择了本阶段未被执行过的选项，你摸一张牌且本阶段出【杀】次数+1。",
+		old_hefeidangshi_info: "当你使用伤害牌结算结束后，你可令一名其他目标角色选择一项：" + [
+			"对你使用一张非转化、非虚拟且与此牌牌名相同的伤害牌",
+			"弃置X张牌（X为所有角色本轮选择此项的次数且至少为1）",
+			"受到你造成的1点伤害",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。若其选择了本阶段未被执行过的选项，你摸一张牌且本阶段出【杀】次数+1。",
 		old_hefeiheyuzhangliao: "合御",
-		old_hefeiheyuzhangliao_info: `锁定技，①若${get.poptip({
+		old_hefeiheyuzhangliao_info: `锁定技。①若${get.poptip({
 			id: "characterx_hefei_yuejin",
 			name: "骥乐进",
 			type: "character",
 			dialog: "characterDialog",
-		})}在场且与你阵营相同，修改${get.poptip("old_hefeichonglei")}中的“非【杀】手牌”为“手牌”。<br>②若${get.poptip({
+		})}在场且与你阵营相同，修改${get.poptip("old_hefeichonglei")}中的“非【杀】手牌”为“手牌”。②若${get.poptip({
 			id: "characterx_hefei_lidian",
 			name: "骥李典",
 			type: "character",
@@ -31490,7 +31571,11 @@ const lmCharacter = {
 		old_mb_sp_guanqiujian: "旧玄毌丘俭",
 		old_mb_sp_guanqiujian_prefix: "旧|玄",
 		old_mbcuizhen: "摧阵",
-		old_mbcuizhen_info: "①游戏开始时，你可以废除至多三名其他角色的武器栏。<br>②当你于出牌阶段使用伤害类牌指定其他角色为目标后，若目标角色的手牌数不小于体力值，你可以废除其武器栏。<br>③摸牌阶段，你令额定摸牌数+X（X为所有角色被废除的武器栏数之和+1，至多为4）。",
+		old_mbcuizhen_info: [
+			"游戏开始时，你可以废除至多三名其他角色的武器栏。",
+			"当你于出牌阶段使用伤害类牌指定其他角色为目标后，若目标角色的手牌数不小于体力值，你可以废除其武器栏。",
+			"摸牌阶段，你令额定摸牌数+X（X为所有角色被废除的武器栏数之和+1，至多为4）。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_liwei: "旧李遗",
 		old_liwei_prefix: "旧",
@@ -31508,19 +31593,23 @@ const lmCharacter = {
 		old_mb_chengui: "旧手杀陈珪",
 		old_mb_chengui_prefix: "旧|手杀",
 		old_guimou: "诡谋",
-		old_guimou_info: "锁定技。游戏开始时/回合结束时，你随机/须选择以下一项直到你的下个准备阶段：①记录场上期间角色使用牌数；<br>②记录期间场上角色弃置牌数；<br>③记录期间场上角色获得牌数。准备阶段，你可以选择一名场上对应记录数值最少的其他角色，观看其手牌并选择其中至多三张牌，然后你可以将其中至多两张牌交给另一名其他角色，然后弃置其余牌。",
+		old_guimou_info: "锁定技。游戏开始时/回合结束时，你随机/须选择以下一项直到你的下个准备阶段：" + [
+			"记录场上期间角色使用牌数。",
+			"记录期间场上角色弃置牌数。",
+			"记录期间场上角色获得牌数。准备阶段，你可以选择一名场上对应记录数值最少的其他角色，观看其手牌并选择其中至多三张牌，然后你可以将其中至多两张牌交给另一名其他角色，然后弃置其余牌。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_mb_guozhao: "旧手杀郭照",
 		old_mb_guozhao_prefix: "旧|手杀",
 		old_yichong: "易宠",
-		old_yichong_info: "①准备阶段，你可以选择一名其他角色并选择一个花色，然后你获得其所有此花色的牌，移除场上的所有“雀”标记，令其获得“雀”标记直到你的下个回合开始。<br>②拥有“雀”标记的角色获得你最后一次发动〖易宠①〗选择的花色的牌后，你获得这些牌（你至多通过每个“雀”得到五张牌）。",
+		old_yichong_info: "①准备阶段，你可以选择一名其他角色并选择一个花色，然后你获得其所有此花色的牌，移除场上的所有“雀”标记，令其获得“雀”标记直到你的下个回合开始。②拥有“雀”标记的角色获得你最后一次发动〖易宠①〗选择的花色的牌后，你获得这些牌（你至多通过每个“雀”获得五张牌）。",
 		old_wufei: "诬诽",
-		old_wufei_info: "若场上存在拥有“雀”标记的角色A，则：①当你使用【杀】或伤害类锦囊牌指定第一个目标后，你令A成为此牌伤害来源。<br>②当你受到伤害后，若A的体力值大于1且A的体力值大于你，则你可以对A造成1点伤害。",
+		old_wufei_info: "若场上存在拥有“雀”标记的角色A，则：①当你使用【杀】或伤害类锦囊牌指定第一个目标后，你令A成为此牌伤害来源。②当你受到伤害后，若A的体力值大于1且A的体力值大于你，则你可以对A造成1点伤害。",
 
 		old_fuqian: "旧手杀傅佥",
 		old_fuqian_prefix: "旧|手杀",
 		old_jueyong: "绝勇",
-		old_jueyong_info: "锁定技。①当你不因此技能成为唯一牌的目标时，若此牌不为转化牌且对应的实体牌牌数为1且不为【桃】或【酒】，则你将此牌置于你的武将牌上，称为“绝”，且取消此牌的目标。<br>②结束阶段开始时，若你有“绝”，且“绝”的数量不小于你已损失的体力值，则你令所有“绝”的原使用者依次对你使用所有“绝”，将无法使用的“绝”置入弃牌堆。",
+		old_jueyong_info: "锁定技。①当你不因此技能成为唯一牌的目标时，若此牌不为转化牌且对应的实体牌牌数为1且不为【桃】或【酒】，则你将此牌置于你的武将牌上，称为“绝”，且取消此牌的目标。②结束阶段开始时，若你有“绝”，且“绝”的数量不小于你已损失的体力值，则你令所有“绝”的原使用者依次对你使用所有“绝”，将无法使用的“绝”置入弃牌堆。",
 		old_poxiang: "破降",
 		old_poxiang_info: "出牌阶段限一次。你可以将一张牌交给一名其他角色并摸三张牌，移去所有“绝”并失去1点体力，然后你跳过本回合的弃牌阶段。",
 
@@ -31532,30 +31621,58 @@ const lmCharacter = {
 		old_mb_zhuzhi: "旧手杀界朱治",
 		old_mb_zhuzhi_prefix: "旧|手杀界",
 		old_sbanguo: "安国",
-		old_sbanguo_info: "①游戏开始时，你令一名其他角色获得1枚“安国”标记（有“安国”的角色手牌上限基数等于体力上限）。<br>②出牌阶段开始时，你可以将一名有“安国”的角色的所有“安国”移动给一名本局游戏未获得过“安国”的其他角色。<br>③当你受到伤害时，若有有“安国”的角色且伤害值不小于你的体力值且此伤害没有来源或来源没有“安国”，防止此伤害。<br>④一名角色进入濒死状态时，若其有你因〖安国①〗获得的“安国”，你移去其该“安国”，令其将体力回复至1点。然后你选择一项：1.若你的体力值大于1，你失去体力至1点；2.若你的体力上限大于1，你将体力上限减至1。最后你令其获得X点护甲（X为你以此法失去的体力值或减少的体力上限）。",
+		old_sbanguo_info: [
+			"游戏开始时，你令一名其他角色获得1枚“安国”标记（有“安国”的角色手牌上限基数等于体力上限）。",
+			"出牌阶段开始时，你可以将一名有“安国”的角色的所有“安国”移动给一名本局游戏未获得过“安国”的其他角色。",
+			"当你受到伤害时，若有有“安国”的角色且伤害值不小于你的体力值且此伤害没有来源或来源没有“安国”，防止此伤害。",
+			"一名角色进入濒死状态时，若其有你因〖安国①〗获得的“安国”，你移去其该“安国”，令其将体力回复至1点。然后你选择一项：1.若你的体力值大于1，你失去体力至1点；2.若你的体力上限大于1，你将体力上限减至1。最后你令其获得X点护甲（X为你以此法失去的体力值或减少的体力上限）。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_mb_shen_lvbu: "旧手杀神吕布",
 		old_mb_shen_lvbu_prefix: "旧|手杀神",
 		old_mbwuqian: "无前",
-		old_mbwuqian_info: `①出牌阶段，你可以弃置2枚“暴怒”并选择一名其他角色，直到你下次使用伤害牌但未造成伤害，其防具牌失效且你获得${get.poptip("wushuang")}。②你使用【杀】的次数上限+X。③结束阶段你随机获得X张伤害牌（X为你〖无前①〗选择的角色数）。`,
+		old_mbwuqian_info: [
+			`出牌阶段，你可以弃置2枚“暴怒”并选择一名其他角色，直到你下次使用伤害牌但未造成伤害，其防具牌失效且你获得${get.poptip("wushuang")}。`,
+			"你使用【杀】的次数上限+X。",
+			"结束阶段你随机获得X张伤害牌（X为你〖无前①〗选择的角色数）。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		//谋攻篇
 		old_sb_caopi: "牢谋曹丕",
 		old_sb_caopi_prefix: "牢|谋",
 		old_sbxingshang: "行殇",
-		old_sbxingshang_info: "①当一名角色受到伤害后（每回合限一次）或死亡时，你获得2个“颂”标记（你至多拥有9个“颂”标记）。<br>②出牌阶段限两次，你可以：" + ["移去2个“颂”标记，令一名角色摸X张牌并复原武将牌（X为场上死亡角色数，且X至少为3）", "移去3个“颂”标记，令一名体力上限小于10的角色回复1点体力，增加1点体力上限，随机恢复一个已废除的装备栏", `移去4个“颂”标记，获得一名阵亡角色武将牌上除主公技外的所有技能，然后你失去${get.poptip("old_sbxingshang")}、${get.poptip("old_sbfangzhu")}和${get.poptip("old_sbsongwei")}`].map((str, index) => `${index + 1}.${str}`).join("；") + "。",
+		old_sbxingshang_info: "①当一名角色受到伤害后（每回合限一次）或死亡时，你获得2枚“颂”标记（你至多拥有9枚“颂”标记）。②出牌阶段限两次，你可以：" + [
+			"移去2枚“颂”标记，令一名角色摸X张牌并复原武将牌（X为场上死亡角色数，且X至少为3）",
+			"移去3枚“颂”标记，令一名体力上限小于10的角色回复1点体力，增加1点体力上限，随机恢复一个已废除的装备栏",
+			`移去4枚“颂”标记，获得一名阵亡角色武将牌上除主公技外的所有技能，然后你失去${get.poptip("old_sbxingshang")}、${get.poptip("old_sbfangzhu")}和${get.poptip("old_sbsongwei")}`,
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 		old_sbfangzhu: "放逐",
-		old_sbfangzhu_info: "出牌阶段限一次，你可以：" + ["移去1个“颂”标记，令一名其他角色于手牌中只能使用基本牌直到其回合结束", "移去2个“颂”标记，令一名其他角色于手牌中只能使用锦囊牌直到其回合结束", "移去3个“颂”标记，令一名其他角色于手牌中只能使用装备牌直到其回合结束", "移去2个“颂”标记，令一名其他角色的非Charlotte技能失效直到其回合结束", "移去2个“颂”标记，令一名其他角色不能响应另一名角色使用的牌直到其回合结束", "移去3个“颂”标记，令一名其他角色将武将牌翻面"].map((str, index) => `${index + 1}.${str}`).join("；") + "。",
-		old_sbfangzhu_info_doudizhu: "出牌阶段限一次，你可以：" + ["移去2个“颂”标记，令一名其他角色于手牌中只能使用锦囊牌直到其回合结束", "移去2个“颂”标记，令一名其他角色不能响应另一名角色使用的牌直到其回合结束", "移去3个“颂”标记，令一名其他角色将武将牌翻面"].map((str, index) => `${index + 1}.${str}`).join("；") + "。",
+		old_sbfangzhu_info: "出牌阶段限一次，你可以：" + [
+			"移去1枚“颂”标记，令一名其他角色于手牌中只能使用基本牌直到其回合结束",
+			"移去2枚“颂”标记，令一名其他角色于手牌中只能使用锦囊牌直到其回合结束",
+			"移去3枚“颂”标记，令一名其他角色于手牌中只能使用装备牌直到其回合结束",
+			"移去2枚“颂”标记，令一名其他角色的非Charlotte技能失效直到其回合结束",
+			"移去2枚“颂”标记，令一名其他角色不能响应另一名角色使用的牌直到其回合结束",
+			"移去3枚“颂”标记，令一名其他角色将武将牌翻面",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
+		old_sbfangzhu_info_doudizhu: "出牌阶段限一次，你可以：" + [
+			"移去2个“颂”标记，令一名其他角色于手牌中只能使用锦囊牌直到其回合结束",
+			"移去2个“颂”标记，令一名其他角色不能响应另一名角色使用的牌直到其回合结束",
+			"移去3个“颂”标记，令一名其他角色将武将牌翻面",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 		old_sbsongwei: "颂威",
-		old_sbsongwei_info: "主公技。①出牌阶段开始时，你获得Y个“颂”标记（Y为场上其他魏势力角色数的两倍）。<br>②每局游戏限一次，你可以令一名其他魏势力角色失去武将牌上的所有技能。",
+		old_sbsongwei_info: "主公技。①出牌阶段开始时，你获得Y枚“颂”标记（Y为场上其他魏势力角色数的两倍）。②每局游戏限一次，你可以令一名其他魏势力角色失去武将牌上的所有技能。",
 
 		old_sb_jiangwei: "旧谋姜维",
 		old_sb_jiangwei_prefix: "旧|谋",
 		old_sbzhiji: "志继",
 		old_sbzhiji_info: `觉醒技。准备阶段，若你的手牌数不大于体力值，你减少1点体力上限，回复1点体力并摸两张牌，获得${get.poptip("old_sbbeifa")}。`,
 		old_sbbeifa: "北伐",
-		old_sbbeifa_info: "蓄力技（3/9）。①出牌阶段，你可以消耗任意点蓄力值，将一张手牌当做等字数且未被记录的仅能对其他角色使用的牌使用或打出，然后记录之。<br>②你于回合内受到伤害或〖北伐〗记录牌名数达到X时，清除所有记录，然后若X大于1，蓄力值上限-1（X为此技能提供的蓄力值上限）。<br>③你的回合内，有转化牌被使用或打出时或有牌被弃置时，你获得对应实体牌数点蓄力值。",
+		old_sbbeifa_info: "蓄力技（3/9）。" + [
+			"出牌阶段，你可以消耗任意点蓄力值，将一张手牌当做等字数且未被记录的仅能对其他角色使用的牌使用或打出，然后记录之。",
+			"你于回合内受到伤害或〖北伐〗记录牌名数达到X时，清除所有记录，然后若X大于1，蓄力值上限-1（X为此技能提供的蓄力值上限）。",
+			"你的回合内，有转化牌被使用或打出时或有牌被弃置时，你获得对应实体牌数点蓄力值。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_sb_xuhuang: "旧谋徐晃",
 		old_sb_xuhuang_prefix: "旧|谋",
@@ -31565,14 +31682,18 @@ const lmCharacter = {
 		old_sb_yuanshao: "旧谋袁绍",
 		old_sb_yuanshao_prefix: "旧|谋",
 		old_sbluanji: "乱击",
-		old_sbluanji_info: "①出牌阶段限一次。你可以将两张手牌当【万箭齐发】使用。<br>②当其他角色因响应你使用的【万箭齐发】而打出【闪】时，你摸一张牌。",
+		old_sbluanji_info: "①出牌阶段限一次。你可以将两张手牌当【万箭齐发】使用。②当其他角色因响应你使用的【万箭齐发】而打出【闪】时，你摸一张牌。",
 		old_sbxueyi: "血裔",
-		old_sbxueyi_info: "主公技，锁定技。①你的手牌上限+2X（X为场上其他群势力角色数）。<br>②当你使用牌指定其他群势力角色为目标后，你摸一张牌。",
+		old_sbxueyi_info: "主公技，锁定技。①你的手牌上限+2X（X为场上其他群势力角色数）。②当你使用牌指定其他群势力角色为目标后，你摸一张牌。",
 
 		old_sb_handang: "旧谋韩当",
 		old_sb_handang_prefix: "旧|谋",
 		old_sbjiefan: "解烦",
-		old_sbjiefan_info: `出牌阶段限一次。你可以令一名角色选择一项：⒈令所有攻击范围内含有其的角色依次弃置两张牌；⒉其摸等同于攻击范围内含有其的角色数+2的牌；⒊${get.poptip("rule_beishui")}：此技能失效直到你杀死一名角色，然后依次执行上述所有选项。`,
+		old_sbjiefan_info: "出牌阶段限一次。你可以令一名角色选择一项：" + [
+			"令所有攻击范围内含有其的角色依次弃置两张牌",
+			"其摸等同于攻击范围内含有其的角色数+2的牌",
+			`${get.poptip("rule_beishui")}：此技能失效直到你杀死一名角色，然后依次执行上述所有选项`,
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 
 		old_sb_huaxiong: "旧谋华雄",
 		old_sb_huaxiong_prefix: "旧|谋",
@@ -31580,11 +31701,11 @@ const lmCharacter = {
 		old_sb_jiaxu: "旧谋贾诩",
 		old_sb_jiaxu_prefix: "旧|谋",
 		old_sbwansha: "完杀",
-		old_sbwansha_info: "①你的回合内，不处于濒死状态的其他角色不能使用【桃】。<br>②一名角色进入濒死状态时，你可以观看其手牌并选择其中零至两张牌（其他人不可见），然后其选择一项：1.你将这些牌分配给任意名不为其的角色；2.其弃置除这些牌以外的牌。",
+		old_sbwansha_info: "①你的回合内，不处于濒死状态的其他角色不能使用【桃】。②一名角色进入濒死状态时，你可以观看其手牌并选择其中零至两张牌（其他人不可见），然后其选择一项：1.你将这些牌分配给任意名不为其的角色；2.其弃置除这些牌以外的牌。",
 		old_sbwansha_rewrite: "完杀·改",
-		old_sbwansha_rewrite_info: "①你的回合内，不处于濒死状态的其他角色不能使用【桃】。<br>②一名角色进入濒死状态时，你可以观看其手牌并选择其区域内零至三张牌（其他人不可见），然后其选择一项：1.你将这些牌分配给任意名不为其的角色；2.其弃置除这些牌以外的牌。",
+		old_sbwansha_rewrite_info: "①你的回合内，不处于濒死状态的其他角色不能使用【桃】。②一名角色进入濒死状态时，你可以观看其手牌并选择其区域内零至三张牌（其他人不可见），然后其选择一项：1.你将这些牌分配给任意名不为其的角色；2.其弃置除这些牌以外的牌。",
 		old_sbluanwu: "乱武",
-		old_sbluanwu_info: "限定技，出牌阶段，你可令所有其他角色依次选择一项：①对距离最近（或之一）的另一名其他角色使用一张【杀】；<br>②失去1点体力。一名角色因此失去体力后，你可以修改〖完杀〗或者〖帷幕〗。",
+		old_sbluanwu_info: `限定技。出牌阶段，你可令所有其他角色依次选择一项：①对距离最近（或之一）的另一名其他角色使用一张【杀】。②失去1点体力。一名角色因此失去体力后，你可以修改${get.poptip("old_sbwansha")}或者${get.poptip("sbweimu")}。`,
 
 		old_sb_zhugejin: "旧谋诸葛瑾",
 		old_sb_zhugejin_prefix: "旧|谋",
@@ -31594,14 +31715,18 @@ const lmCharacter = {
 		old_sbhongyuan: "弘援",
 		old_sbhongyuan_info: "蓄力技（1/4）。你一次性获得至少两张牌时，可以消耗1点蓄力值并令至多两名角色各摸一张牌；一名其他角色一次性失去至少两张牌时，你可以消耗1点蓄力值令其摸两张牌。",
 		old_sbmingzhe: "明哲",
-		old_sbmingzhe_info: "锁定技，每轮限三次，你于回合外失去牌时，你选择一名角色：若其有蓄力技，其获得1点蓄力值；若你失去的牌中有非基本牌，其摸一张牌。",
+		old_sbmingzhe_info: "锁定技。每轮限三次，你于回合外失去牌时，你选择一名角色：若其有蓄力技，其获得1点蓄力值；若你失去的牌中有非基本牌，其摸一张牌。",
 
 		old_sb_zhangliao: "旧谋张辽",
 		old_sb_zhangliao_prefix: "旧|谋",
 		old_sbtuxi: "突袭",
 		old_sbtuxi_info: "你的回合限三次，当你不因此技能获得牌后，你可以将其中任意张牌置入弃牌堆，然后获得至多X名其他角色各一张手牌（X为你以此法置入弃牌堆的牌数）。",
 		old_sbdengfeng: "登锋",
-		old_sbdengfeng_info: `准备阶段，你可以选择一名其他角色并选择一项：①令其获得其装备区的至多两张牌。<br>②你获得牌堆中的一张【杀】。<br>③${get.poptip("rule_beishui")}：你失去1点体力。`,
+		old_sbdengfeng_info: "准备阶段，你可以选择一名其他角色并选择一项：" + [
+			"令其获得其装备区的至多两张牌。",
+			"你获得牌堆中的一张【杀】。",
+			`${get.poptip("rule_beishui")}：你失去1点体力。`,
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_sb_zhanghe: "旧谋张郃",
 		old_sb_zhanghe_prefix: "旧|谋",
@@ -31616,7 +31741,7 @@ const lmCharacter = {
 		old_sb_gaoshun: "旧谋高顺",
 		old_sb_gaoshun_prefix: "旧|谋",
 		old_sbxianzhen: "陷阵",
-		old_sbxianzhen_info: "出牌阶段限一次。你可以选择一名其他角色，你于本阶段获得如下效果：⒈你对其使用牌无距离限制；⒉当你使用【杀】指定其为目标后，你可以与其拼点：若你赢，此【杀】无视防具且不计入次数，且若你本回合以此法对其造成的伤害小于2，你对其造成1点伤害；若其拼点牌为【杀】，则你获得之；若其拼点牌为其最后的手牌，则此【杀】对其造成伤害时，此伤害+1。",
+		old_sbxianzhen_info: "出牌阶段限一次。你可以选择一名其他角色，你于本阶段获得如下效果：1.你对其使用牌无距离限制；2.当你使用【杀】指定其为目标后，你可以与其拼点：若你赢，此【杀】无视防具且不计入次数，且若你本回合以此法对其造成的伤害小于2，你对其造成1点伤害；若其拼点牌为【杀】，则你获得之；若其拼点牌为其最后的手牌，则此【杀】对其造成伤害时，此伤害+1。",
 
 		old_sb_xiahouyuan: "旧谋夏侯渊",
 		old_sb_xiahouyuan_prefix: "旧|谋",
@@ -31626,9 +31751,9 @@ const lmCharacter = {
 		old_sb_lvbu: "旧谋吕布",
 		old_sb_lvbu_prefix: "旧|谋",
 		old_sbwushuang: "无双",
-		old_sbwushuang_info: "锁定技，你使用的【杀】需两张【闪】才能抵消；与你进行【决斗】的角色每次需要打出两张【杀】。此【杀】或【决斗】造成伤害时，若受伤角色没有使用或打出过【杀】或【闪】响应，此伤害+1。",
+		old_sbwushuang_info: "锁定技。你使用的【杀】需两张【闪】才能抵消；与你进行【决斗】的角色每次需要打出两张【杀】。此【杀】或【决斗】造成伤害时，若受伤角色没有使用或打出过【杀】或【闪】响应，此伤害+1。",
 		old_sbliyu: "利驭",
-		old_sbliyu_info: `当你使用【杀】对一名其他角色造成伤害后，你可获得其区域内至多等同于伤害值张牌，然后其摸等量张牌。若你与其因此获得了全部类型的牌，其选择一项:1.你视为对其指定的另一名其他角色使用一张【决斗】；2.其获得${get.poptip("old_sbwushuang")}直至其下个回合结束。`,
+		old_sbliyu_info: `当你使用【杀】对一名其他角色造成伤害后，你可获得其区域内至多等同于伤害值张牌，然后其摸等量张牌。若你与其因此获得了全部类型的牌，其选择一项：1.你视为对其指定的另一名其他角色使用一张【决斗】；2.其获得${get.poptip("old_sbwushuang")}直到其下个回合结束。`,
 
 		old_sb_daqiao: "旧谋大乔",
 		old_sb_daqiao_prefix: "旧|谋",
@@ -31638,7 +31763,11 @@ const lmCharacter = {
 		old_sb_sunce: "旧谋孙策",
 		old_sb_sunce_prefix: "旧|谋",
 		old_sbjiang: "激昂",
-		old_sbjiang_info: "①当你使用【决斗】或红色【杀】指定目标后，或当你成为【决斗】或红色【杀】的目标后，你摸一张牌。<br>②当你使用【决斗】时，你可以额外指定一名目标，然后你失去1点体力。<br>③出牌阶段限一次。你可以将所有手牌当【决斗】使用。",
+		old_sbjiang_info: [
+			"当你使用【决斗】或红色【杀】指定目标后，或当你成为【决斗】或红色【杀】的目标后，你摸一张牌。",
+			"当你使用【决斗】时，你可以额外指定一名目标，然后你失去1点体力。",
+			"出牌阶段限一次。你可以将所有手牌当【决斗】使用。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_sbhunzi: "魂姿",
 		old_sbhunzi_info: `觉醒技。当你脱离濒死状态后，你减1点体力上限，获得2点护甲，摸三张牌。然后你获得${get.poptip("sbyingzi")}和${get.poptip("gzyinghun")}。`,
 		old_sbzhiba: "制霸",
@@ -31647,36 +31776,56 @@ const lmCharacter = {
 		old_sb_sp_zhugeliang: "牢谋诸葛亮",
 		old_sb_sp_zhugeliang_prefix: "牢|谋",
 		old_sbhuoji: "火计",
-		old_sbhuoji_info: `使命技。①使命：出牌阶段限一次。你可以对一名其他角色造成1点火焰伤害，然后你对所有与其势力相同的不为其的其他角色各造成1点火焰伤害。<br>②成功：准备阶段，若你本局游戏已对其他角色造成的火焰伤害不小于本局游戏总角色数，则你失去${get.poptip("old_sbhuoji")}和${get.poptip("old_sbkanpo")}，然后获得${get.poptip("old_sbguanxing")}和${get.poptip("old_sbkongcheng")}。③失败：使命成功前进入濒死状态。`,
+		old_sbhuoji_info: "使命技。" + [
+			"使命：出牌阶段限一次。你可以对一名其他角色造成1点火焰伤害，然后你对所有与其势力相同的不为其的其他角色各造成1点火焰伤害。",
+			`成功：准备阶段，若你本局游戏已对其他角色造成的火焰伤害不小于本局游戏总角色数，则你失去${get.poptip("old_sbhuoji")}和${get.poptip("old_sbkanpo")}，然后获得${get.poptip("old_sbguanxing")}和${get.poptip("old_sbkongcheng")}。`,
+			"失败：使命成功前进入濒死状态。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_sbkanpo: "看破",
-		old_sbkanpo_info: "①每轮开始时，你清除〖看破①〗记录的牌名，然后你可以依次记录至多3个未于上次发动〖看破①〗记录清除过的非装备牌牌名（对其他角色不可见）。<br>②其他角色使用你〖看破①〗记录过的牌名的牌时，你可以移去一个〖看破①〗中的此牌名的记录令此牌无效，然后你摸一张牌。",
+		old_sbkanpo_info: "①每轮开始时，你清除〖看破①〗记录的牌名，然后你可以依次记录至多3个未于上次发动〖看破①〗记录清除过的非装备牌牌名（对其他角色不可见）。②其他角色使用你〖看破①〗记录过的牌名的牌时，你可以移去一个〖看破①〗中的此牌名的记录令此牌无效，然后你摸一张牌。",
 		old_sbguanxing: "观星",
-		old_sbguanxing_info: "①准备阶段，你将所有“星”置入弃牌堆，将牌堆顶的X张牌置于你的武将牌上，称为“星”（X为你此次移去的“星”数+1且至多为7，若你此前未发动过〖观星①〗则X为7）。然后你可以将任意张“星”置于牌堆顶。<br>②结束阶段，若你未于本回合的准备阶段将“星”置于过牌堆顶，你可以将任意张“星”置于牌堆顶。<br>③你可以如手牌般使用或打出“星”。",
+		old_sbguanxing_info: [
+			"准备阶段，你将所有“星”置入弃牌堆，将牌堆顶的X张牌置于你的武将牌上，称为“星”（X为你此次移去的“星”数+1且至多为7，若你此前未发动过〖观星①〗则X为7）。然后你可以将任意张“星”置于牌堆顶。",
+			"结束阶段，若你未于本回合的准备阶段将“星”置于过牌堆顶，你可以将任意张“星”置于牌堆顶。",
+			"你可以如手牌般使用或打出“星”。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_sbkongcheng: "空城",
-		old_sbkongcheng_info: `锁定技，当你受到伤害时，若你拥有技能${get.poptip("old_sbguanxing")}，且若你：有“星”，你判定，若结果点数不大于你的“星”数，此伤害-1；没有“星”，此伤害+1。`,
+		old_sbkongcheng_info: `锁定技。当你受到伤害时，若你拥有技能${get.poptip("old_sbguanxing")}，且若你：有“星”，你判定，若结果点数不大于你的“星”数，此伤害-1；没有“星”，此伤害+1。`,
 
 		oldx_sb_sp_zhugeliang: "旧谋诸葛亮",
 		oldx_sb_sp_zhugeliang_prefix: "旧|谋",
 		oldx_sbhuoji: "火计",
-		oldx_sbhuoji_info: `使命技。①使命：出牌阶段限一次。你可以对一名其他角色造成1点火焰伤害，然后你对所有与其势力相同的不为其的其他角色各造成1点火焰伤害。<br>②成功：准备阶段，若你本局游戏已对其他角色造成的火焰伤害不小于本局游戏总角色数，则你失去${get.poptip("oldx_sbhuoji")}和${get.poptip("oldx_sbkanpo")}，然后获得${get.poptip("oldx_sbguanxing")}和${get.poptip("oldx_sbkongcheng")}。<br>③失败：使命成功前进入濒死状态。`,
+		oldx_sbhuoji_info: "使命技。" + [
+			"使命：出牌阶段限一次。你可以对一名其他角色造成1点火焰伤害，然后你对所有与其势力相同的不为其的其他角色各造成1点火焰伤害。",
+			`成功：准备阶段，若你本局游戏已对其他角色造成的火焰伤害不小于本局游戏总角色数，则你失去${get.poptip("oldx_sbhuoji")}和${get.poptip("oldx_sbkanpo")}，然后获得${get.poptip("oldx_sbguanxing")}和${get.poptip("oldx_sbkongcheng")}。`,
+			"失败：使命成功前进入濒死状态。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		oldx_sbkanpo: "看破",
-		oldx_sbkanpo_info: "①每轮开始时，你清除〖看破①〗记录的牌名，然后你可以依次记录任意个未于上次发动〖看破①〗记录清除过的非装备牌牌名（对其他角色不可见，每局游戏至多记录10个牌名）。<br>②其他角色使用你〖看破①〗记录过的牌名的牌时，你可以移去一个〖看破①〗中的此牌名的记录令此牌无效，然后你摸一张牌。",
+		oldx_sbkanpo_info: "①每轮开始时，你清除〖看破①〗记录的牌名，然后你可以依次记录任意个未于上次发动〖看破①〗记录清除过的非装备牌牌名（对其他角色不可见，每局游戏至多记录10个牌名）。②其他角色使用你〖看破①〗记录过的牌名的牌时，你可以移去一个〖看破①〗中的此牌名的记录令此牌无效，然后你摸一张牌。",
 		oldx_sbguanxing: "观星",
-		oldx_sbguanxing_info: "①准备阶段，你将所有“星”置入弃牌堆，将牌堆顶的X张牌置于你的武将牌上，称为“星”（X为7-此前发动〖观星①〗次数的两倍，且X至少为0）。然后你可以将任意张“星”置于牌堆顶。<br>②结束阶段，若你未于本回合的准备阶段将“星”置于过牌堆顶，你可以将任意张“星”置于牌堆顶。<br>③你可以如手牌般使用或打出“星”。",
+		oldx_sbguanxing_info: [
+			"准备阶段，你将所有“星”置入弃牌堆，将牌堆顶的X张牌置于你的武将牌上，称为“星”（X为7-此前发动〖观星①〗次数的两倍，且X至少为0）。然后你可以将任意张“星”置于牌堆顶。",
+			"结束阶段，若你未于本回合的准备阶段将“星”置于过牌堆顶，你可以将任意张“星”置于牌堆顶。",
+			"你可以如手牌般使用或打出“星”。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		oldx_sbkongcheng: "空城",
-		oldx_sbkongcheng_info: `锁定技，当你受到伤害时，若你拥有技能${get.poptip("oldx_sbguanxing")}，且若你：有“星”，你判定，若结果点数不大于你的“星”数，此伤害-1；没有“星”，此伤害+1。`,
+		oldx_sbkongcheng_info: `锁定技。当你受到伤害时，若你拥有技能${get.poptip("oldx_sbguanxing")}，且若你：有“星”，你判定，若结果点数不大于你的“星”数，此伤害-1；没有“星”，此伤害+1。`,
 
 		old_sb_menghuo: "旧谋孟获",
 		old_sb_menghuo_prefix: "旧|谋",
 		old_sbzaiqi: "再起",
-		old_sbzaiqi_info: "蓄力技（3/7）。①弃牌阶段结束时，你可以消耗任意点蓄力值并选择等量名角色，然后令这些角色选择一项：1.令你摸一张牌；2.弃置一张牌，然后你回复1点体力。<br>②每回合限一次。当你造成伤害后，你获得1点蓄力值。",
+		old_sbzaiqi_info: "蓄力技（3/7）。①弃牌阶段结束时，你可以消耗任意点蓄力值并选择等量名角色，然后令这些角色选择一项：1.令你摸一张牌；2.弃置一张牌，然后你回复1点体力。②每回合限一次。当你造成伤害后，你获得1点蓄力值。",
 
 		old_sb_zhurong: "旧谋祝融",
 		old_sb_zhurong_prefix: "旧|谋",
 		old_sblieren: "烈刃",
 		old_sblieren_info: "当你使用【杀】指定唯一目标后，你可以摸一张牌，然后与其拼点。若你赢，此【杀】结算结束后，你可以对另一名其他角色造成1点伤害。",
 		old_sbjuxiang: "巨象",
-		old_sbjuxiang_info: "锁定技。①【南蛮入侵】对你无效。<br>②当其他角色使用【南蛮入侵】结算结束后，你获得此牌对应的所有实体牌。<br>③结束阶段，若你未于本回合使用过【南蛮入侵】，你将一张游戏外的随机【南蛮入侵】（共八张）交给一名角色。",
+		old_sbjuxiang_info: "锁定技。" + [
+			"【南蛮入侵】对你无效。",
+			"当其他角色使用【南蛮入侵】结算结束后，你获得此牌对应的所有实体牌。",
+			"结束阶段，若你未于本回合使用过【南蛮入侵】，你将一张游戏外的随机【南蛮入侵】（共八张）交给一名角色。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_sb_guanyu: "旧谋关羽",
 		old_sb_guanyu_prefix: "旧|谋",
@@ -31687,45 +31836,53 @@ const lmCharacter = {
 		old_sb_zhaoyun: "旧谋赵云",
 		old_sb_zhaoyun_prefix: "旧|谋",
 		old_sblongdan: "龙胆",
-		old_sblongdan_info: "蓄力技（1/4）。①你可以消耗1点蓄力值，将【杀】当做【闪】或将【闪】当做【杀】使用或打出，然后你摸一张牌。<br>②一名角色的回合结束时，你获得1点蓄力值。",
+		old_sblongdan_info: "蓄力技（1/4）。①你可以消耗1点蓄力值，将【杀】当做【闪】或将【闪】当做【杀】使用或打出，然后你摸一张牌。②一名角色的回合结束时，你获得1点蓄力值。",
 		old_sbjizhu: "积著",
 		old_sbjizhu_info: `准备阶段开始时，你可以和一名其他角色进行${get.poptip("rule_xieli")}。其的下个结束阶段开始时，若你与其${get.poptip("rule_xieli")}成功，则你修改${get.poptip("old_sblongdan_shabi")}直到你的下个回合结束后。`,
 		old_sblongdan_shabi: "龙胆",
-		old_sblongdan_shabi_info: "蓄力技（1/4）。①你可以消耗1点蓄力值，将一张基本牌当做任意基本牌使用或打出，然后你摸一张牌。<br>②一名角色的回合结束时，你获得1点蓄力值。",
+		old_sblongdan_shabi_info: "蓄力技（1/4）。①你可以消耗1点蓄力值，将一张基本牌当做任意基本牌使用或打出，然后你摸一张牌。②一名角色的回合结束时，你获得1点蓄力值。",
 
 		old_sb_fazheng: "旧谋法正",
 		old_sb_fazheng_prefix: "旧|谋",
 		old_sbxuanhuo: "眩惑",
-		old_sbxuanhuo_info: "①出牌阶段限一次。你可以将一张牌交给一名没有“眩”标记的其他角色，然后令其获得“眩”标记。<br>②当有“眩”的其他角色于摸牌阶段外得到牌后，若你以此法于其本次获得“眩”的期间内得到其的牌数小于5，你随机获得其一张手牌。",
+		old_sbxuanhuo_info: "①出牌阶段限一次。你可以将一张牌交给一名没有“眩”标记的其他角色，然后令其获得“眩”标记。②当有“眩”的其他角色于摸牌阶段外获得牌后，若你以此法于其本次获得“眩”的期间内获得其的牌数小于5，你随机获得其一张手牌。",
 		old_sbenyuan: "恩怨",
-		old_sbenyuan_info: "锁定技。准备阶段，若场上存在有“眩”的角色，你移去该角色的“眩”，且你于其本次获得“眩”的期间内得到其的牌数：不小于3，你交给其两张牌；小于3，其失去1点体力，你回复1点体力。",
+		old_sbenyuan_info: "锁定技。准备阶段，若场上存在有“眩”的角色，你移去该角色的“眩”，且你于其本次获得“眩”的期间内获得其的牌数：不小于3，你交给其两张牌；小于3，其失去1点体力，你回复1点体力。",
 
 		old_sb_huangzhong: "旧谋黄忠",
 		old_sb_huangzhong_prefix: "旧|谋",
 		old_sbliegong: "烈弓",
-		old_sbliegong_info: "①你使用【杀】可以选择你距离不大于此【杀】点数的角色为目标。<br>②当你使用牌时，或成为其他角色使用牌的目标后，你记录此牌的花色。<br>③当你使用【杀】指定唯一目标后，若你〖烈弓②〗的记录不为空，则你可亮出牌堆顶的X张牌（X为你〖烈弓②〗记录过的花色数-1），令此【杀】的伤害值基数+Y（Y为亮出牌中被〖烈弓②〗记录过花色的牌的数量），且目标角色不能使用〖烈弓②〗记录过花色的牌响应此【杀】。此【杀】使用结算结束后，你清除〖烈弓②〗的记录。",
+		old_sbliegong_info: [
+			"你使用【杀】可以选择你距离不大于此【杀】点数的角色为目标。",
+			"当你使用牌时，或成为其他角色使用牌的目标后，你记录此牌的花色。",
+			"当你使用【杀】指定唯一目标后，若你〖烈弓②〗的记录不为空，则你可亮出牌堆顶的X张牌（X为你〖烈弓②〗记录过的花色数-1），令此【杀】的伤害值基数+Y（Y为亮出牌中被〖烈弓②〗记录过花色的牌的数量），且目标角色不能使用〖烈弓②〗记录过花色的牌响应此【杀】。此【杀】使用结算结束后，你清除〖烈弓②〗的记录。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_sb_gongsunzan: "旧谋公孙瓒",
 		old_sb_gongsunzan_prefix: "旧|谋",
 		old_sbqiaomeng: "趫猛",
-		old_sbqiaomeng_info: "当你使用【杀】造成伤害后，若你有〖义从〗，你可以选择一项：⒈弃置受伤角色区域里的一张牌并摸两张牌；⒉获得4点蓄力值。",
+		old_sbqiaomeng_info: `当你使用【杀】造成伤害后，若你有${get.poptip("sbyicong")}，你可以选择一项：1.弃置受伤角色区域里的一张牌并摸两张牌；2.获得4点蓄力值。`,
 
 		old_sb_huanggai: "旧谋黄盖",
 		old_sb_huanggai_prefix: "旧|谋",
 		old_sbzhaxiang: "诈降",
-		old_sbzhaxiang_info: "锁定技。①摸牌阶段，你多摸X张牌。<br>②你于每个回合使用的前X张牌无距离与次数限制且不能被响应（X为你已损失的体力值）。",
+		old_sbzhaxiang_info: "锁定技。①摸牌阶段，你多摸X张牌。②你于每个回合使用的前X张牌无距离与次数限制且不能被响应（X为你已损失的体力值）。",
 
 		old_sb_ganning: "旧谋甘宁",
 		old_sb_ganning_prefix: "旧|谋",
 		old_sbqixi: "奇袭",
 		old_sbqixi_info: "你可以将一张黑色牌当作【过河拆桥】使用。你使用非转化非虚拟的【过河拆桥】可以改为：出牌阶段，对一名区域内有牌的角色使用，你弃置其区域内的所有牌。",
 		old_sbfenwei: "奋威",
-		old_sbfenwei_info: "限定技，当一名角色使用的锦囊牌指定了至少两名角色为目标时，你可以令此牌对其中任意名角色无效，然后你获得牌堆中的X张【过河拆桥】（X为你选择的角色数）。",
+		old_sbfenwei_info: "限定技。当一名角色使用的锦囊牌指定了至少两名角色为目标时，你可以令此牌对其中任意名角色无效，然后你获得牌堆中的X张【过河拆桥】（X为你选择的角色数）。",
 
 		old_sb_xiaoqiao: "旧谋小乔",
 		old_sb_xiaoqiao_prefix: "旧|谋",
 		old_sbtianxiang: "天香",
-		old_sbtianxiang_info: "①出牌阶段限三次，你可以交给一名没有“天香”标记的其他角色一张红色牌，然后令其获得此牌花色的“天香”标记。<br>②当你受到伤害时，你可以移去一名角色的“天香”标记，若此“天香”标记为：红桃，你防止此伤害，其受到伤害来源对其造成的1点伤害（若没有伤害来源则改为无来源伤害）；方片，其交给你两张牌。<br>③准备阶段，你移去场上所有的“天香”标记，然后摸X张牌（X为移去的“天香”标记数+3）。",
+		old_sbtianxiang_info: [
+			"出牌阶段限三次，你可以交给一名没有“天香”标记的其他角色一张红色牌，然后令其获得此牌花色的“天香”标记。",
+			"当你受到伤害时，你可以移去一名角色的“天香”标记，若此“天香”标记为：红桃，你防止此伤害，其受到伤害来源对其造成的1点伤害（若没有伤害来源则改为无来源伤害）；方片，其交给你两张牌。",
+			"准备阶段，你移去场上所有的“天香”标记，然后摸X张牌（X为移去的“天香”标记数+3）。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		//兵势篇
 		old_pot_chenqun: "旧势陈群",
@@ -31752,14 +31909,14 @@ const lmCharacter = {
 		old_mbxuye: "蓄业",
 		old_mbxuye_info: "当全场手牌数最少的角色受到伤害后，你可以令其摸两张牌，然后若其手牌数因此成为全场最多，你将其区域里的一张牌置于牌堆顶。",
 		old_mbkuangxiang: "匡襄",
-		old_mbkuangxiang_info: "出牌阶段限一次，你可以与一名手牌数不大于你的其他角色交换手牌，且直到你的下个出牌阶段开始前，你或其失去所有因此获得的手牌后，你可以执行一次〖蓄业〗的效果（不受发动次数影响）。",
+		old_mbkuangxiang_info: `出牌阶段限一次，你可以与一名手牌数不大于你的其他角色交换手牌，且直到你的下个出牌阶段开始前，你或其失去所有因此获得的手牌后，你可以执行一次${get.poptip("old_mbxuye")}的效果（不受发动次数影响）。`,
 
 		old_mb_zhangyan: "旧势张燕",
 		old_mb_zhangyan_prefix: "旧|势",
 		old_mbfeijing: "飞径",
-		old_mbfeijing_info: "你可以将一张伤害类锦囊牌当做【杀】使用或打出。你使用【杀】指定唯一目标时，可以令你与其中间逆时针或顺时针方向上的所有角色同时展示并依次弃置一张手牌，然后你可以选择一种颜色，令弃置此颜色牌的角色成为此【杀】的额外目标，",
+		old_mbfeijing_info: "你可以将一张伤害类锦囊牌当做【杀】使用或打出。你使用【杀】指定唯一目标时，可以令你与其中间逆时针或顺时针方向上的所有角色同时展示并依次弃置一张手牌，然后你可以选择一种颜色，令弃置此颜色牌的角色成为此【杀】的额外目标。",
 		old_mbxiaoge: "骁戈",
-		old_mbxiaoge_info: "锁定技，你使用的【杀】：对因〖飞径〗成为此【杀】目标的角色造成伤害时，防止之，然后你回复1点体力并获得其因〖飞径〗弃置的牌；仅指定了一名角色为目标，此【杀】结算后你视为对其使用一张【决斗】。",
+		old_mbxiaoge_info: `锁定技。你使用的【杀】：对因${get.poptip("old_mbfeijing")}成为此【杀】目标的角色造成伤害时，防止之，然后你回复1点体力并获得其因${get.poptip("old_mbfeijing")}弃置的牌；仅指定了一名角色为目标，此【杀】结算后你视为对其使用一张【决斗】。`,
 
 		old_pot_xinxianying: "旧势辛宪英",
 		old_pot_xinxianying_prefix: "旧|势",
@@ -31781,7 +31938,11 @@ const lmCharacter = {
 		old_pot_weiyan: "旧势魏延",
 		old_pot_weiyan_prefix: "旧|势",
 		old_potzhongao: "忠傲",
-		old_potzhongao_info: `使命技，①游戏开始时，你获得${get.poptip("potkuanggu")}。<br>②成功：你杀死一名角色，升级${get.poptip("potkuanggu")}，回复X点体力并摸X张牌，体力值已满则改为摸等量张牌（X为你剩余的“壮誓”次数）。<br>③失败：你进入濒死，或你未于出牌阶段开始时执行${get.poptip("old_potzhuangshi")}，失去${get.poptip("old_potzhuangshi")}并获得${get.poptip("kunfen")}，然后你回复1点体力并摸两张牌。`,
+		old_potzhongao_info: "使命技。" + [
+			`游戏开始时，你获得${get.poptip("potkuanggu")}。`,
+			`成功：你杀死一名角色，升级${get.poptip("potkuanggu")}，回复X点体力并摸X张牌，体力值已满则改为摸等量张牌（X为你剩余的“壮誓”次数）。`,
+			`失败：你进入濒死，或你未于出牌阶段开始时执行${get.poptip("old_potzhuangshi")}，失去${get.poptip("old_potzhuangshi")}并获得${get.poptip("kunfen")}，然后你回复1点体力并摸两张牌。`,
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_potzhuangshi: "壮誓",
 		old_potzhuangshi_info: "出牌阶段开始时，你可以执行任意项：1.失去任意点体力，令你此阶段使用的前等量张牌不计入次数限制；2.弃置任意张手牌，令你此阶段使用的前等量张牌无距离限制且不可被响应。若均不执行，你增加1点体力上限并回复1点体力。",
 		old_potzhuangshi_tag: "已选择弃置",
@@ -31791,19 +31952,24 @@ const lmCharacter = {
 		old_pothanzhan: "酣战",
 		old_pothanzhan_info: "出牌阶段限一次，你可以选择一名其他角色，你与其将手牌数摸至X张（X为各自体力上限且至多摸三张），然后你视为对其使用一张【决斗】。",
 		old_potzhanlie: "战烈",
-		old_potzhanlie_info: "①一名角色的回合开始时，你记录X（X为你的攻击范围），本回合中的前X张【杀】进入弃牌堆后，你获得等量“烈”标记（你至多拥有8个“烈”标记）。<br>②出牌阶段结束时，你可移除全部”烈”标记（没有标记也可发动），视为使用一张无次数限制的【杀】并选择以下选项中的至多Y项（Y为你本次移除的标记数/2，向下取整）：1.令此【杀】可以额外指定一个目标；2.令此【杀】基础伤害值+1；3.令此【杀】需额外弃置一张牌方可响应；4.此【杀】结算完毕后，你摸两张牌。",
+		old_potzhanlie_info: "①一名角色的回合开始时，你记录X（X为你的攻击范围），本回合中的前X张【杀】进入弃牌堆后，你获得等量“烈”标记（你至多拥有8枚“烈”标记）。②出牌阶段结束时，你可移除全部”烈”标记（没有标记也可发动），视为使用一张无次数限制的【杀】并选择以下选项中的至多Y项（Y为你本次移除的标记数/2，向下取整）：" + [
+			"令此【杀】可以额外指定一个目标",
+			"令此【杀】基础伤害值+1",
+			"令此【杀】需额外弃置一张牌方可响应",
+			"此【杀】结算完毕后，你摸两张牌",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 		old_potzhenfeng: "振锋",
-		old_potzhenfeng_info: "限定技，出牌阶段，你可以选择一项：①回复2点体力；<br>②修改〖酣战〗和〖战烈〗描述中的“X”为当前体力值、已损失体力值、存活角色数中的一项（拥有对应技能方可选择）。",
+		old_potzhenfeng_info: `限定技。出牌阶段，你可以选择一项：①回复2点体力。②修改${get.poptip("old_pothanzhan")}和${get.poptip("old_potzhanlie")}描述中的“X”为当前体力值、已损失体力值、存活角色数中的一项（拥有对应技能方可选择）。`,
 
 		old_pot_lougui: "旧势娄圭",
 		old_pot_lougui_prefix: "旧|势",
 		old_potjiyu: "急御",
-		old_potjiyu_info: "①出牌阶段限一次，你可以弃置一张手牌，从牌堆中随机获得与此牌类别不同的牌各一张。<br>②当你失去本阶段因〖急御①〗获得的所有牌后，你重置〖急御①〗。",
+		old_potjiyu_info: "①出牌阶段限一次，你可以弃置一张手牌，从牌堆中随机获得与此牌类别不同的牌各一张。②当你失去本阶段因〖急御①〗获得的所有牌后，你重置〖急御①〗。",
 
 		old_pot_chendao: "旧势陈到",
 		old_pot_chendao_prefix: "旧|势",
 		old_pothongyi: "弘毅",
-		old_pothongyi_info: "锁定技。①游戏开始时，你获得2个「毅」标记；当你造成或受到1点伤害后，你获得1个「毅」标记；你至多拥有4个「毅」标记。<br>②准备阶段，你选择一项：1.摸X张牌（X为你拥有的「毅」标记数）；2.移去所有「毅」标记，视为使用等量的【杀】。",
+		old_pothongyi_info: "锁定技。①游戏开始时，你获得2枚「毅」标记；当你造成或受到1点伤害后，你获得1枚「毅」标记；你至多拥有4枚「毅」标记。②准备阶段，你选择一项：1.摸X张牌（X为你拥有的「毅」标记数）；2.移去所有「毅」标记，视为使用等量的【杀】。",
 
 		old_pot_yuji: "旧势于吉",
 		old_pot_yuji_prefix: "旧|势",
@@ -31821,9 +31987,9 @@ const lmCharacter = {
 		old_tw_guohuai: "旧TW界郭淮",
 		old_tw_guohuai_prefix: "旧|TW|界",
 		old_twjingce: "精策",
-		old_twjingce_info: "当你于出牌阶段使用第X张牌结算完毕后，你可以摸X张牌（X为你的体力值）。若此阶段你此前已摸过牌或本回合造成过伤害，你获得一枚“策”标记。",
+		old_twjingce_info: "当你于出牌阶段使用第X张牌结算完毕后，你可以摸X张牌（X为你的体力值）。若此阶段你此前已摸过牌或本回合造成过伤害，你获得1枚“策”标记。",
 		old_yuzhang: "御嶂",
-		old_yuzhang_info: "你可以弃置一枚“策”标记，然后跳过一个阶段。当你受到伤害后，你可弃置一枚“策”标记，然后选择一项：⒈令伤害来源弃置X张牌（X为其体力值）；⒉令伤害来源本回合不能再使用或打出牌。",
+		old_yuzhang_info: "你可以弃置1枚“策”标记，然后跳过一个阶段。当你受到伤害后，你可弃置1枚“策”标记，然后选择一项：1.令伤害来源弃置X张牌（X为其体力值）；2.令伤害来源本回合不能再使用或打出牌。",
 
 		oldx_quancong: "旧全琮",
 		oldx_quancong_prefix: "旧",
@@ -31835,12 +32001,16 @@ const lmCharacter = {
 		old_twmutao: "募讨",
 		old_twmutao_info: "出牌阶段限一次。你可以选择一名角色，令其将手牌中所有的【杀】依次交给其下家开始的每一名角色。然后其对最后一名以此法获得【杀】的角色A造成X点伤害（X为A手牌中【杀】的数量且至多为3）。",
 		old_twyimou: "毅谋",
-		old_twyimou_info: `当与你距离1以内的一名角色受到伤害后，你可以选择一项：1.令其从牌堆中获得一张【杀】；2.令其将一张手牌交给另一名角色并摸两张牌；3.${get.poptip("rule_beishui")}：将所有手牌交给其，然后依次执行上述所有选项。`,
+		old_twyimou_info: "当与你距离1以内的一名角色受到伤害后，你可以选择一项：" + [
+			"令其从牌堆中获得一张【杀】",
+			"令其将一张手牌交给另一名角色并摸两张牌",
+			`${get.poptip("rule_beishui")}：将所有手牌交给其，然后依次执行上述所有选项`,
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 
 		old_tw_zhangmancheng: "旧TW张曼成",
 		old_tw_zhangmancheng_prefix: "旧|TW",
 		old_twbudao: "布道",
-		old_twbudao_info: `限定技，准备阶段，你可减1点体力上限，回复1点体力并选择获得一个${get.poptip("twbudao")}技能池里的技能。然后你可以令一名其他角色也获得此技能并交给你一张牌。`,
+		old_twbudao_info: `限定技。准备阶段，你可减1点体力上限，回复1点体力并选择获得一个${get.poptip("twbudao")}技能池里的技能。然后你可以令一名其他角色也获得此技能并交给你一张牌。`,
 
 		old_tw_guanqiujian: "旧TW毌丘俭",
 		old_tw_guanqiujian_prefix: "旧|TW",
@@ -31852,49 +32022,67 @@ const lmCharacter = {
 		old_twxiongxi: "凶袭",
 		old_twxiongxi_info: "每回合每名角色限一次，出牌阶段，你可以弃置X张牌对一名其他角色造成1点伤害（X为你的暴虐值与暴虐值上限之差）。",
 		old_twxiongjun: "凶军",
-		old_twxiongjun_info: `锁定技，当你造成伤害后，所有拥有${get.poptip("old_twxiongjun")}的角色摸一张牌。`,
+		old_twxiongjun_info: `锁定技。当你造成伤害后，所有拥有${get.poptip("old_twxiongjun")}的角色摸一张牌。`,
 
 		old_xia_zhaoe: "旧赵娥",
 		old_xia_zhaoe_prefix: "旧",
 		old_twyanshi: "言誓",
-		old_twyanshi_info: "①游戏开始时，你选择一名其他角色，称为“言誓”角色。<br>②当你或“言誓”角色受到二者之外角色造成的伤害后，你摸一张牌并令伤害来源获得1枚“誓”标记。<br>③你对有“誓”的角色使用牌无距离限制。<br>④当你对有“誓”的角色造成伤害时，此伤害+1，且当你对这些角色造成伤害后，你摸等同于伤害值的牌并移去其1枚“誓”。",
+		old_twyanshi_info: [
+			"游戏开始时，你选择一名其他角色，称为“言誓”角色。",
+			"当你或“言誓”角色受到二者之外角色造成的伤害后，你摸一张牌并令伤害来源获得1枚“誓”标记。",
+			"你对有“誓”的角色使用牌无距离限制。",
+			"当你对有“誓”的角色造成伤害时，此伤害+1，且当你对这些角色造成伤害后，你摸等同于伤害值的牌并移去其1枚“誓”。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_twrenchou: "刃仇",
 		old_twrenchou_info: "锁定技。当你或“言誓”角色死亡时，若二者中的另一名角色A存活，A对杀死你或其的角色造成X点伤害（X为A的体力值）。",
 
 		old_xia_guanyu: "旧侠关羽",
 		old_xia_guanyu_prefix: "旧|侠",
 		old_twzhongyi: "忠义",
-		old_twzhongyi_info: `锁定技。①你使用【杀】无距离限制。<br>②当你使用【杀】结算完毕后，你选择一项：⒈摸X张牌；⒉回复X点体力；⒊${get.poptip("rule_beishui")}：失去Y点体力，依次执行以上两项（X为此牌造成的伤害值，Y为你本局游戏此前选择此项的次数+1）。`,
+		old_twzhongyi_info: "锁定技。①你使用【杀】无距离限制。②当你使用【杀】结算完毕后，你选择一项：" + [
+			"摸X张牌",
+			"回复X点体力",
+			`${get.poptip("rule_beishui")}：失去Y点体力，依次执行以上两项（X为此牌造成的伤害值，Y为你本局游戏此前选择此项的次数+1）`,
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 
 		old_huan_zhugeliang: "旧幻诸葛亮",
 		old_huan_zhugeliang_prefix: "旧|幻",
 		old_twhunyou: "魂游",
-		old_twhunyou_info: "限定技，当你处于濒死状态时，你可以将体力值回复至1点，若如此做，本回合当你受到伤害时或失去体力时，取消之；当前回合结束后，你入幻：摸X张牌并进行一个额外的回合（X为〖北定〗记录牌名数，且至多为7）。",
+		old_twhunyou_info: `限定技。当你处于濒死状态时，你可以将体力值回复至1点，若如此做，本回合当你受到伤害时或失去体力时，取消之；当前回合结束后，你入幻：摸X张牌并进行一个额外的回合（X为${get.poptip("twbeiding")}记录牌名数，且至多为7）。`,
 		old_twchanggui: "怅归",
-		old_twchanggui_info: "锁定技，结束阶段，若你的体力值为全场最低且不等于体力上限，你须退幻：将体力上限调整为当前体力值。",
+		old_twchanggui_info: "锁定技。结束阶段，若你的体力值为全场最低且不等于体力上限，你须退幻：将体力上限调整为当前体力值。",
 
 		old_huan_weiyan: "旧幻魏延",
 		old_huan_weiyan_prefix: "旧|幻",
 		old_twpiankuang: "偏狂",
-		old_twpiankuang_info: "锁定技，你使用的牌造成的伤害+Y（Y为你本回合使用过的且造成过伤害的相同牌名的牌的数量，且至多为3）。",
+		old_twpiankuang_info: "锁定技。你使用的牌造成的伤害+Y（Y为你本回合使用过的且造成过伤害的相同牌名的牌的数量，且至多为3）。",
 
 		old_huan_zhugeguo: "旧幻诸葛果",
 		old_huan_zhugeguo_prefix: "旧|幻",
 		old_rexianyuan: "仙援",
-		old_rexianyuan_info: "①一轮游戏开始时，你获得4枚“仙援”标记（一名角色至多拥有4枚“仙援”标记）。<br>②出牌阶段，你可以将“仙援”标记分配给其他角色。<br>③拥有“仙援”标记的角色的出牌阶段开始时，你选择一项：⒈观看其手牌，将其中至多X张牌置于牌堆顶；⒉令其摸X张牌（X为其拥有的“仙援”标记数）。然后若当前回合角色不为你，则移去其所有“仙援”标记。",
+		old_rexianyuan_info: [
+			"一轮游戏开始时，你获得4枚“仙援”标记（一名角色至多拥有4枚“仙援”标记）。",
+			"出牌阶段，你可以将“仙援”标记分配给其他角色。",
+			"拥有“仙援”标记的角色的出牌阶段开始时，你选择一项：1.观看其手牌，将其中至多X张牌置于牌堆顶；2.令其摸X张牌（X为其拥有的“仙援”标记数）。然后若当前回合角色不为你，则移去其所有“仙援”标记。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 
 		old_huan_caoang: "旧幻曹昂",
 		old_huan_caoang_prefix: "旧|幻",
 		old_twchihui: "炽灰",
-		old_twchihui_info: "其他角色的回合开始时，你可废除一个装备栏并选择一项:1.弃置其区域内的一张牌；2.將牌堆中的一张与此次废除的装备栏相同副类别的装备牌置入其装备区。若如此做，你失去1点体力，然后摸X张牌（X为你已损失的体力值）。",
+		old_twchihui_info: "其他角色的回合开始时，你可废除一个装备栏并选择一项：1.弃置其区域内的一张牌；2.将牌堆中的一张与此次废除的装备栏相同副类别的装备牌置入其装备区。若如此做，你失去1点体力，然后摸X张牌（X为你已损失的体力值）。",
 		old_twfuxi: "赴曦",
-		old_twfuxi_info: `${get.poptip("rule_chihengji")}。当你进入濒死状态时或装备栏均废除后，你可选择依次执行一至两项:1.当前回合结束时，你执行一个额外的回合；2. 保留〖炽灰〗直到下次退幻；3.将手牌数摸至体力上限（至多摸至五张）；4.若你的装备栏均废除，恢复所有装备栏。然后你入幻：将体力值回复至体力上限。`,
+		old_twfuxi_info: `${get.poptip("rule_chihengji")}。当你进入濒死状态时或装备栏均废除后，你可选择依次执行一至两项：` + [
+			"当前回合结束时，你执行一个额外的回合",
+			`保留${get.poptip("old_twchihui")}直到下次退幻`,
+			"将手牌数摸至体力上限（至多摸至五张）",
+			"若你的装备栏均废除，恢复所有装备栏",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。然后你入幻：将体力值回复至体力上限。",
 		old_twhuangzhu: "煌烛",
-		old_twhuangzhu_info: "准备阶段，你可选择一个废除的装备栏， 从牌堆或弃牌堆中随机获得一张对应副类别的装备牌，并记录其牌名。出牌阶段开始时，你可选择或变更至多两个已记录且与已废除的装备栏相同副类别的装备牌牌名（每种副类别限一个）。你视为拥有选择的牌名的效果直到此装备栏恢复。",
+		old_twhuangzhu_info: "准备阶段，你可选择一个废除的装备栏，从牌堆或弃牌堆中随机获得一张对应副类别的装备牌，并记录其牌名。出牌阶段开始时，你可选择或变更至多两个已记录且与已废除的装备栏相同副类别的装备牌牌名（每种副类别限一个）。你视为拥有选择的牌名的效果直到此装备栏恢复。",
 		old_twliyuan: "离渊",
 		old_twliyuan_info: "你可将一张与你已废除的装备栏对应副类别的装备牌当【杀】使用或打出（无距离和次数限制），然后你摸两张牌。",
 		old_twjifa: "冀筏",
-		old_twjifa_info: "锁定技，当你进入濒死状态时，你减X点体力上限（X为你上次发动〖赴曦〗选择的项数），保留〖煌烛〗或〖离渊〗直到下次入幻， 然后退幻：将体力值回复至体力上限。",
+		old_twjifa_info: `锁定技。当你进入濒死状态时，你减X点体力上限（X为你上次发动${get.poptip("old_twfuxi")}选择的项数），保留${get.poptip("old_twhuangzhu")}或${get.poptip("old_twliyuan")}直到下次入幻，然后退幻：将体力值回复至体力上限。`,
 
 		old_tw_gexuan: "旧TW葛玄",
 		old_tw_gexuan_prefix: "旧|TW",
@@ -31906,7 +32094,7 @@ const lmCharacter = {
 		old_jsrg_huangfusong: "旧TW起皇甫嵩",
 		old_jsrg_huangfusong_prefix: "旧|TW|起",
 		old_twjuxia: "居下",
-		old_twjuxia_info: "①每回合限一次，其他角色使用牌指定你为目标后，若其技能数多于你，则你可以令此牌对你无效，然后你摸两张牌。<br>②准备阶段，若你没有〖观火〗，则你可以获得之。",
+		old_twjuxia_info: `①每回合限一次，其他角色使用牌指定你为目标后，若其技能数多于你，则你可以令此牌对你无效，然后你摸两张牌。②准备阶段，若你没有${get.poptip("twguanhuo")}，则你可以获得之。`,
 
 		old_tw_huangfusong: "旧TW皇甫嵩",
 		old_tw_huangfusong_prefix: "旧|TW",
@@ -31925,19 +32113,19 @@ const lmCharacter = {
 		old_tw_zhangzhao: "旧张昭",
 		old_tw_zhangzhao_prefix: "旧",
 		old_twchungang: "纯刚",
-		old_twchungang_info: "锁定技。一名其他角色于摸牌阶段外得到超过一张牌时，你令其弃置一张牌。",
+		old_twchungang_info: "锁定技。一名其他角色于摸牌阶段外获得超过一张牌时，你令其弃置一张牌。",
 
 		old_tw_zhanghong: "旧张纮",
 		old_tw_zhanghong_prefix: "旧",
 		old_twquanqian: "劝迁",
-		old_twquanqian_info: `昂扬技。出牌阶段限一次，你可以将至多四张花色各不相同的手牌交给一名其他角色，然后若你交出的牌数大于1，则你从牌堆中获得一张装备牌，然后选择一项：①将手牌数摸至与其相同；<br>②观看其手牌并获得其一种花色的所有牌。<br>${get.poptip("rule_jiang")}：你弃置六张手牌。`,
+		old_twquanqian_info: `昂扬技。出牌阶段限一次，你可以将至多四张花色各不相同的手牌交给一名其他角色，然后若你交出的牌数大于1，则你从牌堆中获得一张装备牌，然后选择一项：①将手牌数摸至与其相同。②观看其手牌并获得其一种花色的所有牌。${get.poptip("rule_jiang")}：你弃置六张手牌。`,
 		old_twrouke: "柔克",
-		old_twrouke_info: "锁定技。当你于摸牌阶段外得到超过一张牌时，你摸一张牌。",
+		old_twrouke_info: "锁定技。当你于摸牌阶段外获得超过一张牌时，你摸一张牌。",
 
 		old_tw_shen_lvmeng: "旧TW神吕蒙",
 		old_tw_shen_lvmeng_prefix: "旧|TW|神",
 		old_twshelie: "涉猎",
-		old_twshelie_info: "①摸牌阶段，你可以改为亮出牌堆顶的五张牌，然后选择获得其中花色不同的牌。<br>②每轮限一次。结束阶段，若你本回合使用的花色数不小于你的体力值，你执行一个额外的摸牌阶段或出牌阶段。",
+		old_twshelie_info: "①摸牌阶段，你可以改为亮出牌堆顶的五张牌，然后选择获得其中花色不同的牌。②每轮限一次。结束阶段，若你本回合使用的花色数不小于你的体力值，你执行一个额外的摸牌阶段或出牌阶段。",
 		old_twgongxin: "攻心",
 		old_twgongxin2: "攻心",
 		old_twgongxin_info: "出牌阶段限一次。你可以观看一名其他角色的手牌，然后你可以展示其中一张牌并选择一项：1.弃置此牌；2.将此牌置于牌堆顶。若该角色手牌中的花色数因此减少，你选择一种颜色，其于本回合不能使用或打出该颜色的牌。",
@@ -31950,17 +32138,21 @@ const lmCharacter = {
 		old_jm_yuanshu: "旧集蜜袁术",
 		old_jm_yuanshu_ab: "哈基术",
 		old_mbmaodie: "冒迭",
-		old_mbmaodie_info: "锁定技，你使用牌后，若造成伤害，你本回合下一次使用的伤害牌需大于此牌字数；若未造成伤害，你获得一张目标角色的初始手牌。",
+		old_mbmaodie_info: "锁定技。你使用牌后，若造成伤害，你本回合下一次使用的伤害牌需大于此牌字数；若未造成伤害，你获得一张目标角色的初始手牌。",
 
 		//怀旧
 		old_new_simayi: "旧手杀神司马懿",
 		old_new_simayi_prefix: "旧|手杀神",
 		old_jilin: "戢鳞",
-		old_jilin_info: "①游戏开始时，你将牌堆顶三张牌暗置于你的武将牌上，称为“志”。<br>②当你成为其他角色使用牌的目标时，你可以明置一张暗置的“志”令此牌对你无效。<br>③回合开始时，你可用任意张手牌替换等量暗置的“志”。",
+		old_jilin_info: [
+			"游戏开始时，你将牌堆顶三张牌暗置于你的武将牌上，称为“志”。",
+			"当你成为其他角色使用牌的目标时，你可以明置一张暗置的“志”令此牌对你无效。",
+			"回合开始时，你可用任意张手牌替换等量暗置的“志”。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_yingyou: "英猷",
-		old_yingyou_info: "①出牌阶段开始时，你可明置一张“志”然后摸X张牌（X为明置的“志”的数量）。<br>②当你失去与明置的“志”其中一张花色相同的牌时，你摸一张牌。",
+		old_yingyou_info: "①出牌阶段开始时，你可明置一张“志”然后摸X张牌（X为明置的“志”的数量）。②当你失去与明置的“志”其中一张花色相同的牌时，你摸一张牌。",
 		old_yingtian: "应天",
-		old_yingtian_info: `觉醒技。一名角色死亡后，若场上势力数不大于2，则你获得${get.poptip("reguicai")}、${get.poptip("rewansha")}、${get.poptip("lianpo")}并失去〖英猷〗且你本局游戏使用牌没有距离限制。`,
+		old_yingtian_info: `觉醒技。一名角色死亡后，若场上势力数不大于2，则你获得${get.poptip("reguicai")}、${get.poptip("rewansha")}、${get.poptip("lianpo")}并失去${get.poptip("old_yingyou")}且你本局游戏使用牌没有距离限制。`,
 
 		//新一将成名
 		old_v_sunce: "旧威孙策",
@@ -31968,7 +32160,7 @@ const lmCharacter = {
 		old_dczhifeng: "猘锋",
 		old_dczhifeng_info: "每回合限X次（X为游戏人数）。当你的手牌数：大于体力值时，你可将至少一张黑色牌当作不计入次数的【酒】使用；小于体力值时，你可将一张红色牌当作无距离限制的任意【杀】或【闪】使用或打出，然后将手牌摸至体力上限；等于体力值时，你可将任意张牌当作【决斗】使用。",
 		old_dcweijing: "威靖",
-		old_dcweijing_info: "其他吴势力角色的回合开始时，你可令其执行一项：1.受到你造成的1点伤害；2.交给你一张牌，然后其可发动一次对应条件的〖猘锋〗。",
+		old_dcweijing_info: `其他吴势力角色的回合开始时，你可令其执行一项：1.受到你造成的1点伤害；2.交给你一张牌，然后其可发动一次对应条件的${get.poptip("old_dczhifeng")}。`,
 
 		old_wufu: "旧伍孚",
 		old_wufu_prefix: "旧",
@@ -31976,9 +32168,14 @@ const lmCharacter = {
 		old_lukai: "旧陆凯",
 		old_lukai_prefix: "旧",
 		old_bushi: "卜筮",
-		old_bushi_info: "①你使用♠牌无次数限制；<br>②当你使用或打出♥牌后，你摸两张牌；<br>③结束阶段或当你成为♣牌的目标后，你从牌堆或弃牌堆获得一张♦牌。<br>④准备阶段，你可调整此技能中四种花色的对应顺序。",
+		old_bushi_info: [
+			"你使用♠牌无次数限制。",
+			"当你使用或打出♥牌后，你摸两张牌。",
+			"结束阶段或当你成为♣牌的目标后，你从牌堆或弃牌堆获得一张♦牌。",
+			"准备阶段，你可调整此技能中四种花色的对应顺序。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 		old_zhongzhuang: "忠壮",
-		old_zhongzhuang_info: "锁定技，当你造成伤害时，若你的攻击范围：小于3，你令此伤害+1；大于3，你将此伤害值改为1",
+		old_zhongzhuang_info: "锁定技。当你造成伤害时，若你的攻击范围：小于3，你令此伤害+1；大于3，你将此伤害值改为1。",
 
 		old_yj_majun: "旧马钧",
 		old_yj_majun_prefix: "旧",
@@ -31995,7 +32192,7 @@ const lmCharacter = {
 		old_v_sunquan: "旧威孙权",
 		old_v_sunquan_prefix: "旧|威",
 		old_dcwoheng: "斡衡",
-		old_dcwoheng_info: "出牌阶段或当你受到伤害后，你可令一名角色摸或弃置X张牌，选择其他角色结算后其手牌数与你不同或选择自己时，此技能失效至本回合结束(X为此技能本轮发动的次数)。",
+		old_dcwoheng_info: "出牌阶段或当你受到伤害后，你可令一名角色摸或弃置X张牌，选择其他角色结算后其手牌数与你不同或选择自己时，此技能失效至本回合结束（X为此技能本轮发动的次数）。",
 		old_dcjizheng: "集征",
 		old_dcjizheng_info: "威主技，其他吴势力角色出牌阶段限一次，其可交给你一张牌，则其本回合使用牌无距离限制。其他角色出牌阶段限一次，其可交给你一张牌，则其本回合使用的下张牌无距离限制。",
 
@@ -32003,19 +32200,19 @@ const lmCharacter = {
 		diy_zhujun: "蛇朱儁",
 		diy_zhujun_prefix: "蛇",
 		diy_juxiang: "拒降",
-		diy_juxiang_info: "锁定技，一名其他角色脱离濒死状态时，你可以对其造成1点伤害。",
+		diy_juxiang_info: "锁定技。一名其他角色脱离濒死状态时，你可以对其造成1点伤害。",
 
 		diy_liaohua: "蛇廖化",
 		diy_liaohua_prefix: "蛇",
 		diy_fuli: "伏枥",
-		diy_fuli_info: "锁定技，当你处于濒死状态时，你可以将体力回复到X点，然后若你的体力值为场上唯一最高，你翻面。（X为场上势力数）",
+		diy_fuli_info: "锁定技。当你处于濒死状态时，你可以将体力回复到X点，然后若你的体力值为场上唯一最高，你翻面。（X为场上势力数）。",
 
 		diy_zhangfei: "蛇张飞",
 		diy_zhangfei_prefix: "蛇",
 		diy_paoxiao: "咆哮",
-		diy_paoxiao_info: "锁定技，你使用【杀】无次数限制；若你使用的【杀】被抵消，本回合你下一次使用【杀】造成的伤害+1。",
+		diy_paoxiao_info: "锁定技。你使用【杀】无次数限制；若你使用的【杀】被抵消，本回合你下一次使用【杀】造成的伤害+1。",
 		diy_tishen: "替身",
-		diy_tishen_info: "锁定技，回合开始时，你可以将体力回复至体力上限，然后摸X张牌（X为你回复的体力值）。",
+		diy_tishen_info: "锁定技。回合开始时，你可以将体力回复至体力上限，然后摸X张牌（X为你回复的体力值）。",
 
 		//十常侍
 		lm_scs: "十常侍单体",
@@ -32053,7 +32250,7 @@ const lmCharacter = {
 		lm_old_caocao: "凌神曹操",
 		lm_old_caocao_prefix: "凌|神",
 		lmjunkguixin: "归心",
-		lmjunkguixin_info: "每轮开始时和你的回合结束时，你可以选择一项：①获得剩余武将牌堆的所有主公技的其中一个技能；<br>②更改一名其他角色的势力。",
+		lmjunkguixin_info: "每轮开始时和你的回合结束时，你可以选择一项：①获得剩余武将牌堆的所有主公技的其中一个技能。②更改一名其他角色的势力。",
 
 		sw_guanyu: "☆神关羽",
 		sw_guanyu_prefix: "☆神",
@@ -32065,7 +32262,11 @@ const lmCharacter = {
 		sw_zhouyu: "☆神周瑜",
 		sw_zhouyu_prefix: "☆神",
 		miniqinyin: "琴音",
-		miniqinyin_info: "弃牌阶段结束时，若你于此阶段内弃置过牌，则你可以选择一项：1. 令所有角色各回复1点体力；2. 令所有角色各失去1点体力；3.令所有角色各摸一张牌。",
+		miniqinyin_info: "弃牌阶段结束时，若你于此阶段内弃置过牌，则你可以选择一项：" + [
+			"令所有角色各回复1点体力",
+			"令所有角色各失去1点体力",
+			"令所有角色各摸一张牌",
+		].map((str, index) => `${index + 1}.${str}`).join("；<br>") + "。",
 
 		sw_simayi: "☆神司马懿",
 		sw_simayi_prefix: "☆神",
@@ -32097,7 +32298,7 @@ const lmCharacter = {
 		minimeihun: "魅魂",
 		minimeihun_info: "结束阶段，或你于每回合首次成为【杀】的目标后，你可以选择一名其他角色，然后声明一个花色，令其交给你所有此花色的牌；若其没有此花色的牌，则你观看其手牌并获得其中一张。",
 		minihuoxin: "惑心",
-		minihuoxin_info: "出牌阶段限一次，你可以弃置一张牌并令两名角色拼点，然后你可以声明一个花色，拼点没赢的角色选择一项：①令你获得其所有此花色的牌；<br>②直到其下个回合结束，其不能使用或打出此花色的牌。",
+		minihuoxin_info: "出牌阶段限一次，你可以弃置一张牌并令两名角色拼点，然后你可以声明一个花色，拼点没赢的角色选择一项：①令你获得其所有此花色的牌。②直到其下个回合结束，其不能使用或打出此花色的牌。",
 
 		sw_tw_lvmeng: "TW☆神吕蒙",
 		sw_tw_lvmeng_prefix: "TW|☆神",
@@ -32140,7 +32341,11 @@ const lmCharacter = {
 		"#ext:星之梦/audio/die/wangtaowangyue2:die": "这次比试不算，再来……",
 
 		hf_zhiti: "止啼",
-		hf_zhiti_info: "锁定技。①你攻击范围内已受伤的其他角色手牌上限-1；出牌阶段开始时/回合结束时，若你攻击范围内的其他角色均已受伤，你获得一张伤害牌/废除一名其他角色的一个装备栏。<br>②当你拼点或【决斗】胜利/受到伤害后，你恢复一个装备栏。<br>③你的手牌上限，使用【杀】的次数上限，摸牌阶段的额定摸牌数+X（X为场上已受伤的角色数）",
+		hf_zhiti_info: "锁定技。" + [
+			"你攻击范围内已受伤的其他角色手牌上限-1；出牌阶段开始时/回合结束时，若你攻击范围内的其他角色均已受伤，你获得一张伤害牌/废除一名其他角色的一个装备栏。",
+			"当你拼点或【决斗】胜利/受到伤害后，你恢复一个装备栏。",
+			"你的手牌上限，使用【杀】的次数上限，摸牌阶段的额定摸牌数+X（X为场上已受伤的角色数）。",
+		].map((str, index) => `${"①②③④⑤⑥⑦⑧⑨⑩"[index]}${str}`).join("<br>"),
 	},
 };
 if (!_status.postReconnect.extErdai_skill) {
