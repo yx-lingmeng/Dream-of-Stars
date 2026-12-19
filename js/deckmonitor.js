@@ -986,311 +986,357 @@ function markChooseToMovePileRows(event) {
 	return false;
 }
 
-function wrapMoveContent(name) {
-	const content = lib.element.content;
-	const origin = content && content[name];
-	if (typeof origin !== "function") {
-		return;
+async function handleMoveContent(origin, event, trigger, player) {
+	const ranges = enabled ? getPileMoveRanges(event && event.list) : [];
+	const active = ranges.length > 0;
+	if (active) {
+		knowledge.pendingChoice++;
 	}
-	content[name] = async function (event, trigger, player) {
-		const ranges = enabled ? getPileMoveRanges(event && event.list) : [];
-		const active = ranges.length > 0;
+	let result;
+	try {
+		result = await origin.call(this, event, trigger, player);
+	} finally {
 		if (active) {
-			knowledge.pendingChoice++;
+			knowledge.pendingChoice = Math.max(0, knowledge.pendingChoice - 1);
 		}
-		let result;
-		try {
-			result = await origin.call(this, event, trigger, player);
-		} finally {
-			if (active) {
-				knowledge.pendingChoice = Math.max(0, knowledge.pendingChoice - 1);
-			}
-		}
-		try {
-			if (enabled) {
-				if (player === game.me) {
-					const marked = markChooseToMovePileRows(event);
-					if (active && event && event.result && event.result.bool && !marked) {
-						markSelfPileOp();
-						finishSelfPileOp();
-					}
-				} else if (active && event && event.result && event.result.bool) {
-					recordRemotePileOp(ranges);
+	}
+	try {
+		if (enabled) {
+			if (player === game.me) {
+				const marked = markChooseToMovePileRows(event);
+				if (active && event && event.result && event.result.bool && !marked) {
+					markSelfPileOp();
+					finishSelfPileOp();
 				}
+			} else if (active && event && event.result && event.result.bool) {
+				recordRemotePileOp(ranges);
 			}
-		} catch (e) {}
-		if (active) {
-			scheduleSync();
 		}
-		return result;
+	} catch (e) {}
+	if (active) {
+		scheduleSync();
+	}
+	return result;
+}
+
+// 这些包装函数会被客机沙盒按源码重建：函数体里不能引用模块级变量。
+// 原函数挂到对象上，真正的实现挂到 lib.xzmDeckMonitor.handlers 上，包装只做转发。
+if (typeof lib.element.content.chooseToMove === "function") {
+	Object.defineProperty(lib.element.content, "_xzmOriginChooseToMove", { configurable: true, writable: true, value: lib.element.content.chooseToMove });
+	lib.element.content.chooseToMove = async function (event, trigger, player) {
+		return lib.xzmDeckMonitor.handlers.moveContent.call(this, lib.element.content._xzmOriginChooseToMove, event, trigger, player);
 	};
 }
-wrapMoveContent("chooseToMove");
-wrapMoveContent("chooseToMove_new");
+if (typeof lib.element.content.chooseToMove_new === "function") {
+	Object.defineProperty(lib.element.content, "_xzmOriginChooseToMoveNew", { configurable: true, writable: true, value: lib.element.content.chooseToMove_new });
+	lib.element.content.chooseToMove_new = async function (event, trigger, player) {
+		return lib.xzmDeckMonitor.handlers.moveContent.call(this, lib.element.content._xzmOriginChooseToMoveNew, event, trigger, player);
+	};
+}
 
-const originGuanxing = lib.element.content && lib.element.content.chooseToGuanxing;
-if (typeof originGuanxing === "function") {
+async function handleGuanxing(origin, event, trigger, player) {
+	const active = enabled && event && event.num > 0;
+	if (active) {
+		knowledge.pendingChoice++;
+	}
+	let result;
+	try {
+		result = await origin.call(this, event, trigger, player);
+	} finally {
+		if (active) {
+			knowledge.pendingChoice = Math.max(0, knowledge.pendingChoice - 1);
+		}
+	}
+	try {
+		if (enabled && player === game.me && event && event.result && Array.isArray(event.result.moved)) {
+			const [top = [], bottom = []] = event.result.moved;
+			markActorPileMoves(top.concat(bottom));
+		}
+	} catch (e) {}
+	if (active) {
+		scheduleSync();
+	}
+	return result;
+}
+
+if (typeof lib.element.content.chooseToGuanxing === "function") {
+	Object.defineProperty(lib.element.content, "_xzmOriginChooseToGuanxing", { configurable: true, writable: true, value: lib.element.content.chooseToGuanxing });
 	lib.element.content.chooseToGuanxing = async function (event, trigger, player) {
-		const active = enabled && event && event.num > 0;
-		if (active) {
-			knowledge.pendingChoice++;
-		}
-		let result;
-		try {
-			result = await originGuanxing.call(this, event, trigger, player);
-		} finally {
-			if (active) {
-				knowledge.pendingChoice = Math.max(0, knowledge.pendingChoice - 1);
-			}
-		}
-		try {
-			if (enabled && player === game.me && event && event.result && Array.isArray(event.result.moved)) {
-				const [top = [], bottom = []] = event.result.moved;
-				markActorPileMoves(top.concat(bottom));
-			}
-		} catch (e) {}
-		if (active) {
-			scheduleSync();
-		}
-		return result;
+		return lib.xzmDeckMonitor.handlers.guanxing.call(this, lib.element.content._xzmOriginChooseToGuanxing, event, trigger, player);
 	};
 }
 
-const originKnower = game.addCardKnower;
-if (typeof originKnower === "function") {
-	game.addCardKnower = function (cards, players) {
-		const result = originKnower.call(this, cards, players);
-		try {
-			if (enabled && isKnownToMe(players)) {
-				let list = extractCards(cards);
-				try {
-					const evt = typeof get.event === "function" ? get.event() : null;
-					if (evt) {
-						const hidden = new Set([].concat(evt.hiddencards || [], evt.hiddenCards || []));
-						if (hidden.size) {
-							list = list.filter(card => !hidden.has(card));
-						}
+function handleAddCardKnower(origin, cards, players) {
+	const result = origin.call(this, cards, players);
+	try {
+		if (enabled && isKnownToMe(players)) {
+			let list = extractCards(cards);
+			try {
+				const evt = typeof get.event === "function" ? get.event() : null;
+				if (evt) {
+					const hidden = new Set([].concat(evt.hiddencards || [], evt.hiddenCards || []));
+					if (hidden.size) {
+						list = list.filter(card => !hidden.has(card));
 					}
-				} catch (e) {}
-				if (list.length) {
-					markKnown(list, true);
-					const byOwner = new Map();
-					for (const card of list) {
-						if (!card.parentNode || whereIs(card) !== "otherHand") {
-							continue;
-						}
-						const owner = get.owner(card);
-						if (!owner || owner === game.me) {
-							continue;
-						}
-						if (!byOwner.has(owner)) {
-							byOwner.set(owner, []);
-						}
-						byOwner.get(owner).push(card);
-					}
-					byOwner.forEach((group, owner) => markHandPending(owner, group));
 				}
-			}
-		} catch (e) {}
-		return result;
-	};
-}
-
-const originWash = game.washCard;
-if (typeof originWash === "function") {
-	game.washCard = function () {
-		resetKnowledge();
-		if (useGuestPile()) {
-			scheduleGuestPileRefresh();
-		}
-		return originWash.apply(this, arguments);
-	};
-}
-
-const originShowCards = lib.element.content && lib.element.content.showCards;
-if (typeof originShowCards === "function") {
-	lib.element.content.showCards = async function (event, trigger, player) {
-		const result = await originShowCards.call(this, event, trigger, player);
-		try {
-			if (enabled && event && event.show_map && !event.triggeronly) {
-				const hidden = new Set([].concat(event.hiddencards || [], event.hiddenCards || []));
-				const shown = [];
+			} catch (e) {}
+			if (list.length) {
+				markKnown(list, true);
 				const byOwner = new Map();
-				event.show_map.forEach(function (value, owner) {
-					if (!value) {
-						return;
+				for (const card of list) {
+					if (!card.parentNode || whereIs(card) !== "otherHand") {
+						continue;
 					}
-					if (owner && typeof owner !== "string" && owner.playerid) {
-						for (const field of ["hs", "es", "js", "xs", "ss"]) {
-							const list = value[field];
-							if (!Array.isArray(list)) {
-								continue;
-							}
-							for (const card of list) {
-								if (card && !hidden.has(card)) {
-									shown.push(card);
-								}
-							}
-						}
-						if (owner !== game.me && Array.isArray(value.hs)) {
-							const list = value.hs.filter(card => card && !hidden.has(card));
-							if (list.length) {
-								byOwner.set(owner, list);
-							}
-						}
-					} else {
-						for (const field of ["cardPile", "discardPile", "ordering", "special", "noPosition"]) {
-							const list = value[field];
-							if (!Array.isArray(list)) {
-								continue;
-							}
-							for (const card of list) {
-								if (card && !hidden.has(card)) {
-									shown.push(card);
-								}
-							}
-						}
+					const owner = get.owner(card);
+					if (!owner || owner === game.me) {
+						continue;
 					}
-				});
-				if (shown.length) {
-					markKnown(shown, true);
+					if (!byOwner.has(owner)) {
+						byOwner.set(owner, []);
+					}
+					byOwner.get(owner).push(card);
 				}
 				byOwner.forEach((group, owner) => markHandPending(owner, group));
 			}
-		} catch (e) {}
-		return result;
+		}
+	} catch (e) {}
+	return result;
+}
+
+if (typeof game.addCardKnower === "function") {
+	Object.defineProperty(game, "_xzmOriginAddCardKnower", { configurable: true, writable: true, value: game.addCardKnower });
+	game.addCardKnower = function (cards, players) {
+		return lib.xzmDeckMonitor.handlers.addCardKnower.call(this, game._xzmOriginAddCardKnower, cards, players);
+	};
+}
+
+function handleWashCard(origin, ...args) {
+	resetKnowledge();
+	if (useGuestPile()) {
+		scheduleGuestPileRefresh();
+	}
+	return origin.apply(this, args);
+}
+
+if (typeof game.washCard === "function") {
+	Object.defineProperty(game, "_xzmOriginWashCard", { configurable: true, writable: true, value: game.washCard });
+	game.washCard = function () {
+		return lib.xzmDeckMonitor.handlers.washCard.call(this, game._xzmOriginWashCard, ...arguments);
+	};
+}
+
+async function handleShowCards(origin, event, trigger, player) {
+	const result = await origin.call(this, event, trigger, player);
+	try {
+		if (enabled && event && event.show_map && !event.triggeronly) {
+			const hidden = new Set([].concat(event.hiddencards || [], event.hiddenCards || []));
+			const shown = [];
+			const byOwner = new Map();
+			event.show_map.forEach(function (value, owner) {
+				if (!value) {
+					return;
+				}
+				if (owner && typeof owner !== "string" && owner.playerid) {
+					for (const field of ["hs", "es", "js", "xs", "ss"]) {
+						const list = value[field];
+						if (!Array.isArray(list)) {
+							continue;
+						}
+						for (const card of list) {
+							if (card && !hidden.has(card)) {
+								shown.push(card);
+							}
+						}
+					}
+					if (owner !== game.me && Array.isArray(value.hs)) {
+						const list = value.hs.filter(card => card && !hidden.has(card));
+						if (list.length) {
+							byOwner.set(owner, list);
+						}
+					}
+				} else {
+					for (const field of ["cardPile", "discardPile", "ordering", "special", "noPosition"]) {
+						const list = value[field];
+						if (!Array.isArray(list)) {
+							continue;
+						}
+						for (const card of list) {
+							if (card && !hidden.has(card)) {
+								shown.push(card);
+							}
+						}
+					}
+				}
+			});
+			if (shown.length) {
+				markKnown(shown, true);
+			}
+			byOwner.forEach((group, owner) => markHandPending(owner, group));
+		}
+	} catch (e) {}
+	return result;
+}
+
+if (typeof lib.element.content.showCards === "function") {
+	Object.defineProperty(lib.element.content, "_xzmOriginShowCards", { configurable: true, writable: true, value: lib.element.content.showCards });
+	lib.element.content.showCards = async function (event, trigger, player) {
+		return lib.xzmDeckMonitor.handlers.showCards.call(this, lib.element.content._xzmOriginShowCards, event, trigger, player);
 	};
 }
 
 const VISIBLE_GAIN = ["gain2", "draw2", "give"];
-const originGain = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.gain;
-if (typeof originGain === "function") {
-	lib.element.Player.prototype.gain = function () {
-		const event = originGain.apply(this, arguments);
-		try {
-			if (enabled && this !== game.me && event && Array.isArray(event.cards) && event.cards.length) {
-				const visible = VISIBLE_GAIN.includes(event.animate) || event.visible === true;
-				const list = [];
-				for (const card of event.cards) {
-					if (!card || get.itemtype(card) !== "card") {
-						continue;
-					}
-					if (!card.parentNode) {
-						if (visible) {
-							list.push(card);
-						}
-						continue;
-					}
-					const where = whereIs(card);
-					const fromMine = where === "mine" && !_status.connectMode;
-					if (visible || fromMine || where === "o" || where === "e" || where === "j") {
+
+function handleGain(origin, ...args) {
+	const event = origin.apply(this, args);
+	try {
+		if (enabled && this !== game.me && event && Array.isArray(event.cards) && event.cards.length) {
+			const visible = VISIBLE_GAIN.includes(event.animate) || event.visible === true;
+			const list = [];
+			for (const card of event.cards) {
+				if (!card || get.itemtype(card) !== "card") {
+					continue;
+				}
+				if (!card.parentNode) {
+					if (visible) {
 						list.push(card);
 					}
+					continue;
 				}
-				if (list.length) {
-					markHandPending(this, list);
+				const where = whereIs(card);
+				const fromMine = where === "mine" && !_status.connectMode;
+				if (visible || fromMine || where === "o" || where === "e" || where === "j") {
+					list.push(card);
 				}
 			}
-		} catch (e) {}
-		return event;
+			if (list.length) {
+				markHandPending(this, list);
+			}
+		}
+	} catch (e) {}
+	return event;
+}
+
+if (typeof lib.element.Player.prototype.gain === "function") {
+	Object.defineProperty(lib.element.Player.prototype, "_xzmOriginGain", { configurable: true, writable: true, value: lib.element.Player.prototype.gain });
+	lib.element.Player.prototype.gain = function () {
+		return lib.xzmDeckMonitor.handlers.gain.call(this, lib.element.Player.prototype._xzmOriginGain, ...arguments);
 	};
 }
 
 // 普通摸牌的 $draw 广播；只记数量，用于区分摸牌与技能拿牌。
-const originDraw = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$draw;
-if (typeof originDraw === "function") {
-	lib.element.Player.prototype.$draw = function (num) {
-		const result = originDraw.apply(this, arguments);
-		try {
-			if (enabled) {
-				let count = 0;
-				if (typeof num === "number") {
-					count = num;
-				} else if (Array.isArray(num)) {
-					count = num.length;
-				} else if (num && Array.isArray(num.cards)) {
-					count = num.cards.length;
-				} else if (num && get.itemtype(num) === "card") {
-					count = 1;
-				}
-				if (count > 0) {
-					noteDrawSignal(count);
-					scheduleSync();
-					if (useGuestPile()) {
-						scheduleGuestPileRefresh();
-					}
+function handleDraw(origin, ...args) {
+	const num = args[0];
+	const result = origin.apply(this, args);
+	try {
+		if (enabled) {
+			let count = 0;
+			if (typeof num === "number") {
+				count = num;
+			} else if (Array.isArray(num)) {
+				count = num.length;
+			} else if (num && Array.isArray(num.cards)) {
+				count = num.cards.length;
+			} else if (num && get.itemtype(num) === "card") {
+				count = 1;
+			}
+			if (count > 0) {
+				noteDrawSignal(count);
+				scheduleSync();
+				if (useGuestPile()) {
+					scheduleGuestPileRefresh();
 				}
 			}
-		} catch (e) {}
-		return result;
+		}
+	} catch (e) {}
+	return result;
+}
+
+if (typeof lib.element.Player.prototype.$draw === "function") {
+	Object.defineProperty(lib.element.Player.prototype, "_xzmOriginDraw", { configurable: true, writable: true, value: lib.element.Player.prototype.$draw });
+	lib.element.Player.prototype.$draw = function (num) {
+		return lib.xzmDeckMonitor.handlers.draw.call(this, lib.element.Player.prototype._xzmOriginDraw, ...arguments);
 	};
 }
 
-// 公开使用牌：核心 useCard 的动画广播会在本机调用 game.playCardAudio(card, player)；
-// 它不会把我们的包装函数序列化给客机，因此主机/客机都能安全挂。
-const originCardAudio = game.playCardAudio;
-if (typeof originCardAudio === "function") {
-	game.playCardAudio = function (card) {
-		const result = originCardAudio.apply(this, arguments);
-		try {
-			if (enabled) {
-				const list = extractCards(card);
-				if (list.length) {
-					rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
-					scheduleSync();
-				}
+// 公开使用牌：核心 useCard 的动画广播会在本机调用 game.playCardAudio(card, player)。
+function handlePlayCardAudio(origin, ...args) {
+	const card = args[0];
+	const result = origin.apply(this, args);
+	try {
+		if (enabled) {
+			const list = extractCards(card);
+			if (list.length) {
+				rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
+				scheduleSync();
 			}
-		} catch (e) {}
-		if (useGuestPile()) {
-			scheduleGuestPileRefresh();
 		}
-		return result;
+	} catch (e) {}
+	if (useGuestPile()) {
+		scheduleGuestPileRefresh();
+	}
+	return result;
+}
+
+if (typeof game.playCardAudio === "function") {
+	Object.defineProperty(game, "_xzmOriginPlayCardAudio", { configurable: true, writable: true, value: game.playCardAudio });
+	game.playCardAudio = function (card) {
+		return lib.xzmDeckMonitor.handlers.playCardAudio.call(this, game._xzmOriginPlayCardAudio, ...arguments);
 	};
 }
 
 // 公开抛牌：$throw 的数组与单张都会在所有端展示（四论从手牌置堆也走单张），infohidden 占位牌不记。
-const originThrow = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$throw;
-if (typeof originThrow === "function") {
-	lib.element.Player.prototype.$throw = function (card) {
-		const result = originThrow.apply(this, arguments);
-		try {
-			if (enabled) {
-				const list = extractVisibleCards(card);
-				if (list.length) {
-					rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
-					scheduleSync();
-					if (useGuestPile()) {
-						if (!Array.isArray(card) && this === game.me) {
-							requestGuestPile("self-throw", true);
-						} else {
-							scheduleGuestPileRefresh();
-						}
-					}
-				}
-			}
-		} catch (e) {}
-		return result;
-	};
-}
-
-// 亮出/判定/展示也会调用 $throwordered（内联广播调用，可安全包装）；同样过滤 infohidden。
-const originThrowOrdered = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$throwordered;
-if (typeof originThrowOrdered === "function") {
-	lib.element.Player.prototype.$throwordered = function (card) {
-		const result = originThrowOrdered.apply(this, arguments);
-		try {
-			if (enabled) {
-				const list = extractVisibleCards(card);
-				if (list.length) {
-					rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
-					scheduleSync();
-					if (useGuestPile()) {
+function handleThrowCard(origin, ...args) {
+	const card = args[0];
+	const result = origin.apply(this, args);
+	try {
+		if (enabled) {
+			const list = extractVisibleCards(card);
+			if (list.length) {
+				rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
+				scheduleSync();
+				if (useGuestPile()) {
+					if (!Array.isArray(card) && this === game.me) {
+						requestGuestPile("self-throw", true);
+					} else {
 						scheduleGuestPileRefresh();
 					}
 				}
 			}
-		} catch (e) {}
-		return result;
+		}
+	} catch (e) {}
+	return result;
+}
+
+if (typeof lib.element.Player.prototype.$throw === "function") {
+	Object.defineProperty(lib.element.Player.prototype, "_xzmOriginThrow", { configurable: true, writable: true, value: lib.element.Player.prototype.$throw });
+	lib.element.Player.prototype.$throw = function (card) {
+		return lib.xzmDeckMonitor.handlers.throwCard.call(this, lib.element.Player.prototype._xzmOriginThrow, ...arguments);
+	};
+}
+
+// 亮出/判定/展示也会调用 $throwordered（内联广播调用，可安全包装）；同样过滤 infohidden。
+function handleThrowordered(origin, ...args) {
+	const card = args[0];
+	const result = origin.apply(this, args);
+	try {
+		if (enabled) {
+			const list = extractVisibleCards(card);
+			if (list.length) {
+				rememberKnownCards(list, PUBLIC_USE_FORCE_TTL);
+				scheduleSync();
+				if (useGuestPile()) {
+					scheduleGuestPileRefresh();
+				}
+			}
+		}
+	} catch (e) {}
+	return result;
+}
+
+if (typeof lib.element.Player.prototype.$throwordered === "function") {
+	Object.defineProperty(lib.element.Player.prototype, "_xzmOriginThrowordered", { configurable: true, writable: true, value: lib.element.Player.prototype.$throwordered });
+	lib.element.Player.prototype.$throwordered = function (card) {
+		return lib.xzmDeckMonitor.handlers.throwordered.call(this, lib.element.Player.prototype._xzmOriginThrowordered, ...arguments);
 	};
 }
 
@@ -1348,84 +1394,101 @@ function handleShownCardsFromDialog(dialog, cards) {
 	handleShownCards(visible);
 }
 
-const originDialog = ui.create.dialog;
-if (typeof originDialog === "function") {
+function handleDialog(origin, ...args) {
+	const dialog = origin.apply(this, args);
+	try {
+		if (enabled && useGuestPile()) {
+			const cards = extractCards(args);
+			if (cards.length) {
+				setTimeout(function () {
+					try {
+						if (!dialog || dialog.videoId == null) {
+							return;
+						}
+						handleShownCardsFromDialog(dialog, cards);
+					} catch (e) {}
+				}, 60);
+			}
+		}
+	} catch (e) {}
+	return dialog;
+}
+
+if (typeof ui.create.dialog === "function") {
+	Object.defineProperty(ui.create, "_xzmOriginDialog", { configurable: true, writable: true, value: ui.create.dialog });
 	ui.create.dialog = function () {
-		const args = Array.from(arguments);
-		const dialog = originDialog.apply(this, arguments);
-		try {
-			if (enabled && useGuestPile()) {
-				const cards = extractCards(args);
-				if (cards.length) {
-					setTimeout(function () {
-						try {
-							if (!dialog || dialog.videoId == null) {
-								return;
-							}
-							handleShownCardsFromDialog(dialog, cards);
-						} catch (e) {}
-					}, 60);
-				}
-			}
-		} catch (e) {}
-		return dialog;
+		return lib.xzmDeckMonitor.handlers.dialog.call(this, ui.create._xzmOriginDialog, ...arguments);
 	};
 }
 
-const originGain2 = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$gain2;
-if (typeof originGain2 === "function") {
+function handleGain2(origin, ...args) {
+	const cards = args[0];
+	const result = origin.apply(this, args);
+	try {
+		if (enabled) {
+			const list = extractCards(cards);
+			if (list.length) {
+				if (this !== game.me) {
+					markHandPending(this, list);
+				} else {
+					rememberKnownCards(list);
+					scheduleSync();
+				}
+				if (useGuestPile()) {
+					scheduleGuestPileRefresh();
+				}
+			}
+		}
+	} catch (e) {}
+	return result;
+}
+
+if (typeof lib.element.Player.prototype.$gain2 === "function") {
+	Object.defineProperty(lib.element.Player.prototype, "_xzmOriginGain2", { configurable: true, writable: true, value: lib.element.Player.prototype.$gain2 });
 	lib.element.Player.prototype.$gain2 = function (cards) {
-		const result = originGain2.apply(this, arguments);
-		try {
-			if (enabled) {
-				const list = extractCards(cards);
-				if (list.length) {
-					if (this !== game.me) {
-						markHandPending(this, list);
-					} else {
-						rememberKnownCards(list);
-						scheduleSync();
-					}
-					if (useGuestPile()) {
-						scheduleGuestPileRefresh();
-					}
-				}
-			}
-		} catch (e) {}
-		return result;
+		return lib.xzmDeckMonitor.handlers.gain2.call(this, lib.element.Player.prototype._xzmOriginGain2, ...arguments);
 	};
 }
 
-const originGive = lib.element.Player && lib.element.Player.prototype && lib.element.Player.prototype.$give;
-if (typeof originGive === "function") {
+function handleGive(origin, ...args) {
+	const card = args[0];
+	const target = args[1];
+	const result = origin.apply(this, args);
+	try {
+		if (enabled) {
+			const list = extractCards(card);
+			if (list.length) {
+				if (target && target.playerid && target !== game.me) {
+					markHandPending(target, list);
+				} else {
+					rememberKnownCards(list);
+					scheduleSync();
+				}
+				if (useGuestPile()) {
+					scheduleGuestPileRefresh();
+				}
+			}
+		}
+	} catch (e) {}
+	return result;
+}
+
+if (typeof lib.element.Player.prototype.$give === "function") {
+	Object.defineProperty(lib.element.Player.prototype, "_xzmOriginGive", { configurable: true, writable: true, value: lib.element.Player.prototype.$give });
 	lib.element.Player.prototype.$give = function (card, target) {
-		const result = originGive.apply(this, arguments);
-		try {
-			if (enabled) {
-				const list = extractCards(card);
-				if (list.length) {
-					if (target && target.playerid && target !== game.me) {
-						markHandPending(target, list);
-					} else {
-						rememberKnownCards(list);
-						scheduleSync();
-					}
-					if (useGuestPile()) {
-						scheduleGuestPileRefresh();
-					}
-				}
-			}
-		} catch (e) {}
-		return result;
+		return lib.xzmDeckMonitor.handlers.give.call(this, lib.element.Player.prototype._xzmOriginGive, ...arguments);
 	};
 }
 
-const originLog = game.log;
-if (typeof originLog === "function") {
+if (typeof game.log === "function") {
+	Object.defineProperty(game, "_xzmOriginLog", { configurable: true, writable: true, value: game.log });
 	game.log = function () {
-		const result = originLog.apply(this, arguments);
-		if (useGuestPile()) {
-			scheduleGuestPileRefresh();
+		// 云中守望会把主机的 game.log 按源码发到没装《星之梦》的客机：
+		// 那边没有 _xzmOriginLog / lib.xzmDeckMonitor，退回核心的 Game.prototype.log。
+		const origin = game._xzmOriginLog || Object.getPrototypeOf(game).log;
+		const result = origin.apply(this, arguments);
+		if (lib.xzmDeckMonitor && lib.xzmDeckMonitor.scheduleGuestPileRefresh) {
+			lib.xzmDeckMonitor.scheduleGuestPileRefresh();
 		}
 		return result;
 	};
@@ -2409,6 +2472,22 @@ lib.xzmDeckMonitor = {
 	syncHandCards,
 	displayKnown,
 	signature,
+	// 包装函数在客机被按源码重建后只能拿全局对象，实现通过这里转发。
+	handlers: {
+		moveContent: handleMoveContent,
+		guanxing: handleGuanxing,
+		addCardKnower: handleAddCardKnower,
+		washCard: handleWashCard,
+		showCards: handleShowCards,
+		gain: handleGain,
+		draw: handleDraw,
+		playCardAudio: handlePlayCardAudio,
+		throwCard: handleThrowCard,
+		throwordered: handleThrowordered,
+		dialog: handleDialog,
+		gain2: handleGain2,
+		give: handleGive,
+	},
 	setTab: function (key) {
 		tab = key;
 	},
