@@ -499,6 +499,8 @@ game.import("card", (lib, game, ui, get, ai, _status) => {
 				skills: ["fh_yinyueqiang_skill"],
 			},
 			huyi: {
+				// 仅由技能生成，不列入「神武再世」卡包
+				hidden: true,
 				image: "ext:星之梦/image/card/huyi.png",
 				fullskin: true,
 				type: "equip",
@@ -513,6 +515,8 @@ game.import("card", (lib, game, ui, get, ai, _status) => {
 				},
 			},
 			DB_diaogong: {
+				// 仅由技能生成，不列入「神武再世」卡包
+				hidden: true,
 				fullskin: true,
 				type: "equip",
 				subtype: "equip1",
@@ -1699,8 +1703,34 @@ game.import("card", (lib, game, ui, get, ai, _status) => {
 			["diamond", 13, "mj_zhanying"],
 			["club", 5, "mj_canglang"],
 			["diamond", 12, "fh_yinyueqiang"],
-			["spade", 11, "huyi"],
 		],
 	};
+	if (_status.postReconnect) {
+		// 整包同步给没装扩展的客机；以后往 swCard 里加牌、卡牌技能、译文时不用再改 payload
+		_status.postReconnect.lm_swCard = [
+			function (pack) {
+				for (const name in pack.card) {
+					if (!lib.card[name]) lib.card[name] = pack.card[name];
+				}
+				for (const name in pack.translate) {
+					if (!lib.translate[name]) lib.translate[name] = pack.translate[name];
+				}
+				const added = [];
+				for (const name in pack.skill) {
+					if (!lib.skill[name]) {
+						lib.skill[name] = pack.skill[name];
+						added.push(name);
+					}
+				}
+				for (const name of added) game.finishSkill(name);
+			},
+			{
+				card: swCard.card,
+				skill: swCard.skill,
+				translate: swCard.translate,
+			},
+		];
+	}
+
 	return swCard;
 });

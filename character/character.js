@@ -1112,6 +1112,15 @@ const characters = {
 		groupInGuozhan: "qun",
 		dieAudios: ["shen_lvbu"],
 	},
+	old_mb_dm_caozhi: {
+		sex: "male",
+		group: "devil",
+		hp: 4,
+		skills: ["old_mbweiqing", "mbshiwei", "old_mbshuli"],
+		img: "image/character/mb_dm_caozhi.jpg",
+		groupInGuozhan: "wei",
+		dieAudios: ["mb_dm_caozhi"],
+	},
 
 	//谋攻篇
 	old_sb_caopi: {

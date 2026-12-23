@@ -59,7 +59,13 @@ if (lib.config.extension_星之梦_lianji) {
 			}
 			if (game.online) {
 				if (game.onlinezhu) {
+					if (game.connectPlayers.some(player => player.classList.contains("connect_loading"))) {
+						ui.create.toast("有玩家尚未完全进入房间");
+						return;
+					}
 					game.send("startGame");
+					//服务端可能因新客机刚占座而拒绝开局，等收到 gameStart 再清理控件；提前删按钮会让被拒后的房间无法再开局
+					return;
 				} else {
 					game.saveConfig("tmp_owner_roomId");
 					game.saveConfig("tmp_user_roomId");
@@ -67,6 +73,11 @@ if (lib.config.extension_星之梦_lianji) {
 					game.reload();
 				}
 			} else {
+				//旧核心没有 hasLoadingPlayer，只在存在时检查；旧核心本就没有 loading 状态
+				if (typeof game.hasLoadingPlayer == "function" && game.hasLoadingPlayer()) {
+					ui.create.toast("有玩家尚未完全进入房间");
+					return;
+				}
 				game.resume();
 			}
 			button.delete();
