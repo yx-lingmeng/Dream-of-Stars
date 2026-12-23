@@ -10,6 +10,7 @@ const characterReplaces = {
 	caomao: ["old_mb_caomao"],
 	caopi: ["old_sb_caopi"],
 	caorui: ["old_re_caorui"],
+	caozhi: ["old_mb_dm_caozhi"],
 	chengpu: ["old_ol_chengpu"],
 	chenqun: ["old_pot_chenqun"],
 	chengui: ["old_chengui", "old_mb_chengui"],

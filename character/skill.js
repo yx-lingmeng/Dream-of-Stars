@@ -30637,8 +30637,9 @@ const lmCharacter = {
 			forced: true,
 			locked: false,
 			filter(event, player) {
-				// 卡牌包「神武再世」关闭时，这些武将不再提供该包的牌
-				return lib.config.cards.includes("swCard") && (event.name != "phase" || game.phaseNumber == 0) && !player.storage.shenwuzaishi;
+				// 联机用房间的卡包选择；单机才看本地卡包设置
+				const hasPack = _status.connectMode ? lib.configOL?.cardPack?.includes("swCard") : lib.config.cards.includes("swCard");
+				return hasPack && (event.name != "phase" || game.phaseNumber == 0) && !player.storage.shenwuzaishi;
 			},
 			async content(event, trigger, player) {
 				let list;
