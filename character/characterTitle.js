@@ -122,10 +122,10 @@ const characterTitles = {
 
 	//移动版
 	old_shichangshi: "祸乱纲常",
-	old_zhaozhong: "奉天司鸣",
-	old_xiayun: "截谋囚鸟",
-	old_hankui: "嘲嬉弄权",
-	old_gaowang: "龙凤交欢",
+	old_scs_zhaozhong: "奉天司鸣",
+	old_scs_xiayun: "截谋囚鸟",
+	old_scs_hankui: "嘲嬉弄权",
+	old_scs_gaowang: "龙凤交欢",
 
 	old_mb_zerong: "持宗事魔",
 	old_mb_liuhui: "数圣",
