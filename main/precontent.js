@@ -8,9 +8,9 @@ import {} from "../js/private.js";
 import {} from "../js/deckmonitor.js";
 export async function precontent(config, pack) {
 	{
-		//本体版本检测：最低适配 1.11.5，1.11.5.x / 1.11.6 / 更高的版本都视为通过
+		//本体版本检测：最低适配 1.11.7，1.11.7.x / 1.11.8 / 更高的版本都视为通过
 		const currentVersion = lib.version.split(".").map(num => parseInt(num) || 0),
-			minVersion = [1, 11, 5];
+			minVersion = [1, 11, 7];
 		let status = false,
 			compare = 0;
 		//只比较最低要求的前几位，缺位当0（例如 1.11 → 1.11.0）
@@ -22,7 +22,7 @@ export async function precontent(config, pack) {
 			}
 		}
 		if (compare < 0) {
-			status = `您的无名杀版本过低（当前${lib.version}，需要1.11.5或更高）`;
+			status = `您的无名杀版本过低（当前${lib.version}，需要1.11.7或更高）`;
 		}
 		if (typeof status === "string") {
 			alert(status + "，为避免版本不兼容产生不必要的问题，已为您关闭《星之梦》，稍后重启游戏");

@@ -17475,129 +17475,41 @@ const lmCharacter = {
 			global: "old_hefeichonglei_wansha",
 			subSkill: {
 				wansha: {
-					enable: ["chooseToUse", "chooseToRespond"],
-					filterCard(card, player) {
-						const target = get.event()?.getParent("phaseUse", true, true)?.player;
-						if (!target || !target.hasSkill("old_hefeichonglei") || target == player || player.isDying()) {
-							return false;
-						}
-						if (lib.skill.old_hefeiheyuzhangliao.hasYuejin(target)) {
-							return true;
-						}
-						return get.name(card) != "sha";
+					charlotte: true,
+					onChooseToUse(event) {
+						// 客机收到的父事件不包含完整的出牌阶段链，由主机确定本次选择的限制范围。
+						if (game.online) return;
+						const target = event.getParent("phaseUse", true)?.player;
+						if (!target || target === event.player || !target.hasSkill("old_hefeichonglei")) return;
+						const all = lib.skill.old_hefeiheyuzhangliao.hasYuejin(target);
+						event.set("old_hefeichonglei", all ? "all" : "nonsha");
 					},
-					position: "hs",
-					viewAs: {
-						name: "shan",
+					onChooseToRespond(event) {
+						lib.skill.old_hefeichonglei_wansha.onChooseToUse(event);
 					},
-					viewAsFilter(player) {
-						const target = get.event()?.getParent("phaseUse", true, true)?.player;
-						if (!target || !target.hasSkill("old_hefeichonglei") || target == player || player.isDying()) {
-							return false;
-						}
-						if (
-							player.countCards("hs", card => {
-								if (lib.skill.old_hefeiheyuzhangliao.hasYuejin(target)) {
-									return true;
-								}
-								return get.name(card) != "sha";
-							})
-						) {
-							return true;
-						}
-						return false;
-					},
-					prompt() {
-						const target = get.event()?.getParent("phaseUse", true, true)?.player;
-						if (!target || !target.hasSkill("old_hefeichonglei")) {
-							return "";
-						}
-						if (lib.skill.old_hefeiheyuzhangliao.hasYuejin(target)) {
-							return "将一张手牌当作闪使用或打出";
-						}
-						return "将一张非【杀】手牌当作闪使用或打出";
-					},
-					check(card) {
-						const val = get.value(card);
-						if (_status.event.name == "chooseToRespond") {
-							return 1 / Math.max(0.1, val);
-						}
-						return 5 - val;
-					},
-					locked: false,
-					ai: {
-						respondShan: true,
-						skillTagFilter(player) {
-							const target = get.event()?.getParent("phaseUse", true, true)?.player;
-							if (!target || !target.hasSkill("old_hefeichonglei") || target == player || player.isDying()) {
-								return false;
-							}
-							if (
-								!player.countCards("hs", card => {
-									if (lib.skill.old_hefeiheyuzhangliao.hasYuejin(target)) {
-										return true;
-									}
-									return get.name(card) != "sha";
-								})
-							) {
-								return false;
-							}
-						},
+					isRestricted(card, player) {
+						const event = get.event();
+						if (!event?.old_hefeichonglei || event.player !== player || get.position(card) !== "h" || get.owner(card) !== player) return false;
+						if (player.isDying()) return false;
+						// 按实体材料原本的牌名判断，避免把被冲垒改名后的【闪】再当成【杀】。
+						return event.old_hefeichonglei === "all" || get.name(card, false) !== "sha";
 					},
 					mod: {
+						cardname(card, player, name) {
+							if (name !== "shan" && get.itemtype(card) === "card" && lib.skill.old_hefeichonglei_wansha.isRestricted(card, player)) {
+								return "shan";
+							}
+						},
 						cardEnabled(card, player) {
-							if (get.name(card) == "shan" || player.isDying()) {
-								return;
-							}
-							const target = get.event()?.getParent("phaseUse", true, true)?.player;
-							if (!target || !target.hasSkill("old_hefeichonglei") || target == player) {
-								return;
-							}
-							const hs = player.getCards("hs", card => {
-								if (lib.skill.old_hefeiheyuzhangliao.hasYuejin(target)) {
-									return true;
-								}
-								return get.name(card) != "sha";
-							});
-							if ("cards" in card && Array.isArray(card.cards) && card.cards.containsSome(...hs)) {
+							if (card.name !== "shan" && card.cards?.some(material => lib.skill.old_hefeichonglei_wansha.isRestricted(material, player))) {
 								return false;
 							}
 						},
 						cardRespondable(card, player) {
-							if (get.name(card) == "shan" || player.isDying() || get.event().skill == "old_hefeichonglei_wansha") {
-								return;
-							}
-							const target = get.event()?.getParent("phaseUse", true, true)?.player;
-							if (!target || !target.hasSkill("old_hefeichonglei") || target == player) {
-								return;
-							}
-							const hs = player.getCards("hs", card => {
-								if (lib.skill.old_hefeiheyuzhangliao.hasYuejin(target)) {
-									return true;
-								}
-								return get.name(card) != "sha";
-							});
-							if ("cards" in card && Array.isArray(card.cards) && card.cards.containsSome(...hs)) {
-								return false;
-							}
+							return lib.skill.old_hefeichonglei_wansha.mod.cardEnabled(card, player);
 						},
 						cardSavable(card, player) {
-							if (get.name(card) == "shan" || player.isDying()) {
-								return;
-							}
-							const target = get.event()?.getParent("phaseUse", true, true)?.player;
-							if (!target || !target.hasSkill("old_hefeichonglei") || target == player) {
-								return;
-							}
-							const hs = player.getCards("hs", card => {
-								if (lib.skill.old_hefeiheyuzhangliao.hasYuejin(target)) {
-									return true;
-								}
-								return get.name(card) != "sha";
-							});
-							if ("cards" in card && Array.isArray(card.cards) && card.cards.containsSome(...hs)) {
-								return false;
-							}
+							return lib.skill.old_hefeichonglei_wansha.mod.cardEnabled(card, player);
 						},
 					},
 				},
@@ -28448,13 +28360,14 @@ const lmCharacter = {
 				backup(links, player) {
 					return {
 						audio: "twlingbao",
+						cards: links,
 						filterCard(card) {
-							return links.includes(card);
+							return get.info("old_twlingbao_backup").cards.includes(card);
 						},
 						selectCard: -1,
 						position: "x",
 						async content(event, trigger, player) {
-							const cards = links,
+							const cards = get.info("old_twlingbao_backup").cards,
 								colors = cards.map(card => get.color(card)).unique();
 							await player.draw(2);
 							if (colors.length == 1 && colors[0] == "red") {
